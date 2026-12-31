@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { toFrontendUrl } from "@/lib/utils";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -74,7 +75,7 @@ function LoginFormInner() {
       setIsGoogleLoading(true);
       await authClient.signIn.social({
         provider: "google",
-        callbackURL: callbackUrl || "/dashboard/customer",
+        callbackURL: toFrontendUrl(callbackUrl || "/dashboard/customer"),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Google login failed.";

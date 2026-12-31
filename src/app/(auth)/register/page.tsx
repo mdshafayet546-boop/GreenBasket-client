@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { toFrontendUrl } from "@/lib/utils";
 
 const passwordSchema = z
   .string()
@@ -72,7 +73,7 @@ function RegisterFormInner() {
         image: values.photoUrl || undefined,
         // Better Auth allows extra fields only if server is configured for them.
         // We send role in a safe way via fetch to our backend profile/registration endpoint fallback below.
-        callbackURL: "/login",
+        callbackURL: toFrontendUrl("/login"),
       } as unknown as Parameters<typeof authClient.signUp.email>[0]);
 
       if (result.error) {
@@ -105,7 +106,7 @@ function RegisterFormInner() {
       setIsGoogleLoading(true);
       await authClient.signIn.social({
         provider: "google",
-        callbackURL: callbackUrl || "/dashboard/customer",
+        callbackURL: toFrontendUrl(callbackUrl || "/dashboard/customer"),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Google sign up failed.";

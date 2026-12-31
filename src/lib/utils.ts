@@ -1,8 +1,16 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { env } from "@/config/env";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
+}
+
+export function toFrontendUrl(path: string) {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = env.appUrl.replace(/\/$/, "");
+  const cleanPath = path.startsWith("/") ? path : `/${path}`;
+  return `${base}${cleanPath}`;
 }
 
 export function formatPrice(amount: number, _currency = "BDT") {
