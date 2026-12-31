@@ -54,7 +54,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
       )}
     >
       <div className="relative aspect-[4/4.2] overflow-hidden bg-[#f6f8f4]">
-        <Link href={`/products/${product.id}`} className="block h-full w-full">
+        <Link href={`/shop/${product.id}`} className="block h-full w-full">
           <Image
             src={image}
             alt={product.name}
@@ -100,7 +100,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
             <Heart className={cn("h-4 w-4", liked && "fill-current")} />
           </button>
           <Link
-            href={`/products/${product.id}`}
+            href={`/shop/${product.id}`}
             aria-label="View product"
             className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-muted-foreground shadow-sm backdrop-blur hover:bg-white hover:text-primary transition-all opacity-0 translate-x-2 group-hover:opacity-100 group-hover:translate-x-0"
           >
@@ -134,7 +134,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
           </div>
         </div>
 
-        <Link href={`/products/${product.id}`} className="block">
+        <Link href={`/shop/${product.id}`} className="block">
           <h3 className="font-display text-lg font-semibold leading-snug text-charcoal group-hover:text-primary transition-colors line-clamp-2">
             {product.name}
           </h3>
