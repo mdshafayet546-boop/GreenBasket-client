@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
+import { SafeImage } from "@/components/shared/safe-image";
 import type { Category } from "@/types";
 
 export function CategoryCard({ category, index = 0 }: { category: Category; index?: number }) {
@@ -19,8 +19,9 @@ export function CategoryCard({ category, index = 0 }: { category: Category; inde
         className="group relative block overflow-hidden rounded-[1.5rem] bg-[#eef4ea] border border-border/60 shadow-sm hover:shadow-[0_16px_40px_rgba(31,42,31,0.10)] transition-all duration-300"
       >
         <div className="relative aspect-[4/4.8] sm:aspect-[4/5]">
-          <Image
-            src={category.image || "https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=800&auto=format&fit=crop"}
+          <SafeImage
+            src={category.image}
+            fallbackSrc="https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=800&auto=format&fit=crop"
             alt={category.name}
             fill
             className="object-cover transition-transform duration-700 group-hover:scale-105"

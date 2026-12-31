@@ -81,18 +81,19 @@ function CheckoutInner() {
 
     setIsPlacing(true);
     try {
+      const deliveryAddress = [values.address, values.area, values.city, values.postalCode]
+        .map((part) => (part || "").trim())
+        .filter(Boolean)
+        .join(", ");
+
       const payload = {
+        deliveryName: values.name.trim(),
+        contactNumber: values.phone.trim(),
+        deliveryAddress,
+        paymentMethod: values.paymentMethod === "SSLCOMMERZ" ? "sslcommerz" as const : "cod" as const,
+        notes: values.note?.trim() || undefined,
+        // Send product IDs + quantities only; backend validates against DB and computes prices/totals.
         items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
-        shippingAddress: {
-          name: values.name,
-          phone: values.phone,
-          address: values.address,
-          city: values.city,
-          area: values.area,
-          postalCode: values.postalCode,
-        },
-        paymentMethod: values.paymentMethod,
-        note: values.note,
       };
 
       const res = await createOrder(payload);

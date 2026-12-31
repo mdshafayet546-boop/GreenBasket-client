@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -11,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AuthGuard } from "@/components/auth/auth-guard";
+import { SafeImage } from "@/components/shared/safe-image";
 import { getProductById } from "@/lib/services/catalog";
 import { formatPrice } from "@/lib/utils";
 import { useCart } from "@/providers/cart-provider";
@@ -67,7 +67,8 @@ function ProductDetailsInner() {
   const price = product.discountPrice ?? product.price;
   const hasDiscount = !!product.discountPrice && product.discountPrice < product.price;
   const outOfStock = product.stock <= 0;
-  const image = product.images?.[0] || "https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=1200&auto=format&fit=crop";
+  const fallbackImage = "https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=1200&auto=format&fit=crop";
+  const image = product.images?.[0] || fallbackImage;
 
   const handleAdd = () => {
     addItem({
@@ -92,7 +93,7 @@ function ProductDetailsInner() {
 
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-14 items-start">
           <div className="relative overflow-hidden rounded-[2rem] border border-border/70 bg-[#f7f9f5] aspect-square">
-            <Image src={image} alt={product.name} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 50vw" priority />
+            <SafeImage src={image} fallbackSrc={fallbackImage} alt={product.name} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 50vw" priority />
             {hasDiscount && (
               <Badge className="absolute left-4 top-4 bg-[#e24d4d] text-white border-transparent">
                 Save {formatPrice(product.price - (product.discountPrice || 0))}

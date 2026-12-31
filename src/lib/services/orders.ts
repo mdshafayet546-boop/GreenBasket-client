@@ -2,21 +2,16 @@ import { api } from "@/lib/api-client";
 import type { ApiResponse, Order } from "@/types";
 
 export interface CreateOrderPayload {
-  items: Array<{ productId: string; quantity: number }>;
-  shippingAddress: {
-    name: string;
-    phone: string;
-    address: string;
-    city: string;
-    area?: string;
-    postalCode?: string;
-  };
-  paymentMethod: "COD" | "SSLCOMMERZ";
-  note?: string;
+  deliveryName: string;
+  contactNumber: string;
+  deliveryAddress: string;
+  paymentMethod: "cod" | "sslcommerz";
+  notes?: string;
+  items?: Array<{ productId: string; quantity: number }>;
 }
 
 export async function createOrder(payload: CreateOrderPayload) {
-  return api.post<ApiResponse<{ order: Order; paymentUrl?: string; gatewayUrl?: string }>>("/orders", payload);
+  return api.post<ApiResponse<{ order: Order; transaction?: unknown }>>("/orders", payload);
 }
 
 export async function getMyOrders() {

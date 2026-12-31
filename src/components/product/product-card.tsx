@@ -1,11 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ShoppingCart, Star, Heart, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SafeImage } from "@/components/shared/safe-image";
 import { formatPrice, cn } from "@/lib/utils";
 import type { Product } from "@/types";
 import { useCart } from "@/providers/cart-provider";
@@ -26,7 +26,8 @@ export function ProductCard({ product, className }: ProductCardProps) {
     ? Math.round(((product.price - (product.discountPrice || 0)) / product.price) * 100)
     : 0;
   const outOfStock = product.stock <= 0;
-  const image = product.images?.[0] || "https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=800&auto=format&fit=crop";
+  const fallbackImage = "https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=800&auto=format&fit=crop";
+  const image = product.images?.[0] || fallbackImage;
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -55,8 +56,9 @@ export function ProductCard({ product, className }: ProductCardProps) {
     >
       <div className="relative aspect-[4/4.2] overflow-hidden bg-[#f6f8f4]">
         <Link href={`/shop/${product.id}`} className="block h-full w-full">
-          <Image
+          <SafeImage
             src={image}
+            fallbackSrc={fallbackImage}
             alt={product.name}
             fill
             className="object-cover transition-transform duration-500 group-hover:scale-105"

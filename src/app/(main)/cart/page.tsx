@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Minus, Plus, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 import { Container } from "@/components/shared/container";
 import { Button } from "@/components/ui/button";
+import { SafeImage } from "@/components/shared/safe-image";
 import { useCart } from "@/providers/cart-provider";
 import { formatPrice } from "@/lib/utils";
 
@@ -47,7 +47,14 @@ export default function CartPage() {
                 {items.map((item) => (
                   <div key={item.productId} className="p-5 flex flex-col sm:flex-row gap-4">
                     <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl bg-[#f6f8f4] border border-border/60">
-                      <Image src={item.image} alt={item.name} fill className="object-cover" sizes="96px" />
+                      <SafeImage
+                        src={item.image}
+                        fallbackSrc="https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=400&auto=format&fit=crop"
+                        alt={item.name}
+                        fill
+                        className="object-cover"
+                        sizes="96px"
+                      />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-3">

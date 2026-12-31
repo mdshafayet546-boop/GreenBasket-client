@@ -21,7 +21,11 @@ const schema = z.object({
   discountPrice: z.coerce.number().optional(),
   unit: z.string().min(1, "Unit is required"),
   stock: z.coerce.number().int().min(0, "Stock must be 0 or more"),
-  image: z.string().url("Provide a valid image URL"),
+  image: z
+    .string()
+    .trim()
+    .url("Provide a valid image URL")
+    .refine((value) => /^https?:\/\//i.test(value), "Use an HTTP(S) image URL (e.g. a Cloudinary URL), not a data/base64 image"),
 });
 
 type FormValues = z.infer<typeof schema>;
