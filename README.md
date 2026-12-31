@@ -62,25 +62,8 @@ Main packages used in this project:
 - `tailwind-merge`
 - `class-variance-authority`
 
-## Environment Variables
-Create a `.env.local` file in the `client` folder (do not commit it).
-
-```bash
-NEXT_PUBLIC_APP_NAME=GreenBasket
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-NEXT_PUBLIC_API_BASE_URL=http://localhost:5000/api/v1
-NEXT_PUBLIC_AUTH_BASE_URL=http://localhost:5000
-NEXT_PUBLIC_GOOGLE_CLIENT_ID=
 ```
 
-A template is provided in `.env.example`.
-
-## Setup & Run Locally
-1. Clone the repository
-   ```bash
-   git clone https://github.com/mdshafayet546-boop/GreenBasket-client.git
-   cd GreenBasket-client
-   ```
 
 2. Install dependencies
    ```bash
