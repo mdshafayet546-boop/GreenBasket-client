@@ -7,12 +7,14 @@ type RequestOptions = RequestInit & {
 export class ApiError extends Error {
   status: number;
   data: unknown;
+  retryAfterSeconds?: number;
 
-  constructor(message: string, status: number, data?: unknown) {
+  constructor(message: string, status: number, data?: unknown, retryAfterSeconds?: number) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.data = data;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -50,11 +52,23 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const payload = isJson ? await res.json().catch(() => null) : await res.text().catch(() => null);
 
   if (!res.ok) {
+    const retryAfterHeader = res.headers.get("retry-after");
+    const retryAfterFromHeader = retryAfterHeader ? Number(retryAfterHeader) : NaN;
+    const retryAfterFromBody =
+      payload && typeof payload === "object" && "retryAfterSeconds" in payload
+        ? Number((payload as { retryAfterSeconds?: unknown }).retryAfterSeconds)
+        : NaN;
+    const retryAfterSeconds = Number.isFinite(retryAfterFromHeader)
+      ? retryAfterFromHeader
+      : Number.isFinite(retryAfterFromBody)
+        ? retryAfterFromBody
+        : undefined;
+
     const message =
       (payload && typeof payload === "object" && "message" in payload && typeof (payload as { message?: string }).message === "string"
         ? (payload as { message: string }).message
         : null) || `Request failed (${res.status})`;
-    throw new ApiError(message, res.status, payload);
+    throw new ApiError(message, res.status, payload, retryAfterSeconds);
   }
 
   return payload as T;

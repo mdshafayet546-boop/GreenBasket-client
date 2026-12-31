@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Bot, Send, Loader2, Sparkles, User } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api-client";
+import { api, ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 type Message = { role: "user" | "assistant"; content: string };
@@ -26,11 +26,13 @@ export default function AIAssistantPage() {
   ]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const inFlightRef = useRef(false);
 
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || isLoading) return;
+    if (!trimmed || inFlightRef.current) return;
 
+    inFlightRef.current = true;
     const nextMessages: Message[] = [...messages, { role: "user", content: trimmed }];
     setMessages(nextMessages);
     setInput("");
@@ -39,10 +41,7 @@ export default function AIAssistantPage() {
     try {
       const res = await api.post<{ data?: { reply?: string; message?: string }; reply?: string; message?: string }>(
         "/ai/chat",
-        {
-          message: trimmed,
-          messages: nextMessages.map((m) => ({ role: m.role, content: m.content })),
-        },
+        { message: trimmed },
       );
 
       const anyRes = res as unknown as { data?: { reply?: string; message?: string }; reply?: string; message?: string };
@@ -55,17 +54,30 @@ export default function AIAssistantPage() {
 
       setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to get AI response.";
+      const isRateLimited = error instanceof ApiError && error.status === 429;
+      const retryAfterSeconds =
+        error instanceof ApiError && typeof error.retryAfterSeconds === "number"
+          ? error.retryAfterSeconds
+          : undefined;
+
+      const baseMessage = error instanceof Error ? error.message : "Failed to get AI response.";
+      const message =
+        isRateLimited && retryAfterSeconds && !/retry in about/i.test(baseMessage)
+          ? `${baseMessage} Please retry in about ${retryAfterSeconds} seconds.`
+          : baseMessage;
+
       toast.error(message);
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content:
-            "Sorry, I couldn't connect to the AI service right now. Please make sure the backend AI endpoint is available.",
+          content: isRateLimited
+            ? `Rate limit reached. ${message}`
+            : "Sorry, I couldn't get an AI response right now. Please try again.",
         },
       ]);
     } finally {
+      inFlightRef.current = false;
       setIsLoading(false);
     }
   };
@@ -160,7 +172,8 @@ export default function AIAssistantPage() {
                 <button
                   key={s}
                   onClick={() => void sendMessage(s)}
-                  className="w-full rounded-2xl border border-border bg-[#f8faf7] px-4 py-3 text-left text-sm text-foreground hover:border-primary/30 hover:bg-primary/5"
+                  disabled={isLoading}
+                  className="w-full rounded-2xl border border-border bg-[#f8faf7] px-4 py-3 text-left text-sm text-foreground hover:border-primary/30 hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {s}
                 </button>
