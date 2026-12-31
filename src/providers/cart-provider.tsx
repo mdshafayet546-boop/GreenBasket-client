@@ -43,7 +43,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    setItems(loadCart());
+    const stored = loadCart();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setItems(stored);
     setHydrated(true);
   }, []);
 

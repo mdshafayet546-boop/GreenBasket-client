@@ -5,7 +5,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatPrice(amount: number, currency = "BDT") {
+export function formatPrice(amount: number, _currency = "BDT") {
   if (Number.isNaN(amount)) return "৳0";
   return `৳${amount.toLocaleString("en-BD", {
     minimumFractionDigits: 0,
