@@ -64,10 +64,49 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
         ? retryAfterFromBody
         : undefined;
 
-    const message =
-      (payload && typeof payload === "object" && "message" in payload && typeof (payload as { message?: string }).message === "string"
-        ? (payload as { message: string }).message
-        : null) || `Request failed (${res.status})`;
+    const payloadObj =
+      payload && typeof payload === "object" ? (payload as Record<string, unknown>) : null;
+    const baseMessage =
+      (payloadObj && typeof payloadObj.message === "string" && payloadObj.message) ||
+      `Request failed (${res.status})`;
+
+    // Surface actionable validation details when the backend provides them.
+    let detailMessage = "";
+    const details = payloadObj?.details as any;
+    if (details && typeof details === "object" && Array.isArray(details.issues)) {
+      const issues = details.issues
+        .map((i: any) => {
+          const path = typeof i?.path === "string" ? i.path : "";
+          const msg = typeof i?.message === "string" ? i.message : "";
+          if (!msg) return null;
+          return path ? `${path}: ${msg}` : msg;
+        })
+        .filter(Boolean) as string[];
+      if (issues.length > 0) {
+        detailMessage = issues.slice(0, 3).join("; ");
+      }
+    } else if (Array.isArray(details)) {
+      const msgs = details.filter((d) => typeof d === "string") as string[];
+      if (msgs.length > 0) detailMessage = msgs.slice(0, 2).join("; ");
+    } else if (typeof details === "string") {
+      detailMessage = details;
+    }
+
+    const message = detailMessage && detailMessage !== baseMessage
+      ? `${baseMessage}: ${detailMessage}`
+      : baseMessage;
+
+    if (process.env.NODE_ENV !== "production") {
+      // Safe diagnostic for local debugging (no cookies/tokens).
+      console.warn("[api] Request failed", {
+        method: (rest.method || "GET").toString(),
+        url,
+        status: res.status,
+        message,
+        details: payloadObj?.details,
+      });
+    }
+
     throw new ApiError(message, res.status, payload, retryAfterSeconds);
   }
 

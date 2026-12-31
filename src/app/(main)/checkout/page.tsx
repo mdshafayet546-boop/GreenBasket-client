@@ -42,7 +42,7 @@ export default function CheckoutPage() {
 
 function CheckoutInner() {
   const router = useRouter();
-  const { items, subtotal, clearCart } = useCart();
+  const { items, subtotal, clearCart, removeInvalidItems } = useCart();
   const { data: session } = useSession();
   const user = session?.user as { name?: string; email?: string } | undefined;
   const [isPlacing, setIsPlacing] = useState(false);
@@ -79,6 +79,26 @@ function CheckoutInner() {
       return;
     }
 
+    // Defensive guard: stale demo/local cart items can carry non-Mongo IDs (e.g. "p-1").
+    // Remove only invalid items so valid real products remain checkout-ready.
+    const validItems = items.filter((i) => /^[a-fA-F0-9]{24}$/.test(String(i.productId || "")));
+    const invalidCount = items.length - validItems.length;
+    if (invalidCount > 0) {
+      console.warn("[checkout] Invalid cart productId(s) detected; removing stale demo items.", {
+        invalidIds: items
+          .filter((i) => !/^[a-fA-F0-9]{24}$/.test(String(i.productId || "")))
+          .map((i) => i.productId),
+      });
+      removeInvalidItems();
+      if (validItems.length === 0) {
+        toast.info("Outdated demo product(s) were removed from your cart. Please add a real product from the shop to continue.");
+        router.push("/shop");
+        return;
+      }
+      toast.info("Outdated demo product(s) were removed. Please review your cart and place the order again.");
+      return;
+    }
+
     setIsPlacing(true);
     try {
       const deliveryAddress = [values.address, values.area, values.city, values.postalCode]
@@ -93,8 +113,15 @@ function CheckoutInner() {
         paymentMethod: values.paymentMethod === "SSLCOMMERZ" ? "sslcommerz" as const : "cod" as const,
         notes: values.note?.trim() || undefined,
         // Send product IDs + quantities only; backend validates against DB and computes prices/totals.
-        items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+        items: validItems.map((i) => ({ productId: i.productId, quantity: i.quantity })),
       };
+
+      if (process.env.NODE_ENV !== "production") {
+        console.info("[checkout] Submitting order payload", {
+          ...payload,
+          items: payload.items.map((it) => ({ ...it, productId: String(it.productId) })),
+        });
+      }
 
       const res = await createOrder(payload);
       const data = (res as unknown as { data?: { paymentUrl?: string; gatewayUrl?: string; url?: string; order?: { id?: string } } }).data;

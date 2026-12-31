@@ -2,15 +2,194 @@ import { api } from "@/lib/api-client";
 import { demoCategories, demoProducts, getDemoProductById } from "@/lib/demo-data";
 import type { ApiResponse, Category, PaginatedResponse, Product, ProductFilters } from "@/types";
 
-function normalizeProduct(p: Product): Product {
+type AnyRecord = Record<string, unknown>;
+
+function asString(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object") {
+    const v = value as AnyRecord;
+    if (typeof v._id === "string") return v._id;
+    if (typeof v.id === "string") return v.id;
+    if (v._id && typeof (v._id as AnyRecord).toString === "function") {
+      const s = String(v._id);
+      if (s && s !== "[object Object]") return s;
+    }
+  }
+  return undefined;
+}
+
+function normalizeCategory(raw: unknown): Category | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const c = raw as AnyRecord;
+  const id = asString(c.id) || asString(c._id);
+  const name = typeof c.name === "string" ? c.name : undefined;
+  const slug = typeof c.slug === "string" ? c.slug : undefined;
+  if (!id || !name) return undefined;
   return {
-    ...p,
-    images: Array.isArray(p.images) && p.images.length > 0 ? p.images : ["/placeholder-product.jpg"],
-    price: Number(p.price) || 0,
-    discountPrice: p.discountPrice ? Number(p.discountPrice) : null,
-    stock: Number(p.stock) || 0,
+    id,
+    name,
+    slug: slug || name.toLowerCase().replace(/\s+/g, "-"),
+    description: typeof c.description === "string" ? c.description : undefined,
+    image: (typeof c.image === "string" ? c.image : null) ?? null,
+  };
+}
+
+function normalizeProduct(raw: unknown): Product {
+  const p = (raw && typeof raw === "object" ? (raw as AnyRecord) : {}) as AnyRecord;
+
+  // ID: server uses _id, frontend/demo uses id
+  const id = asString(p.id) || asString(p._id) || "";
+
+  // Price mapping: server uses regularPrice/discountedPrice, frontend uses price/discountPrice
+  const regularPrice = Number(p.price ?? p.regularPrice ?? 0) || 0;
+  const discounted = p.discountPrice ?? p.discountedPrice;
+  const discountPrice = discounted === null || discounted === undefined || discounted === ""
+    ? null
+    : Number(discounted);
+
+  // Images: server uses `image` (string), frontend uses `images` (string[])
+  let images: string[] = [];
+  if (Array.isArray(p.images)) {
+    images = p.images.filter((x): x is string => typeof x === "string" && x.length > 0);
+  } else if (typeof p.images === "string" && p.images) {
+    images = [p.images];
+  }
+  if (images.length === 0 && typeof p.image === "string" && p.image) {
+    images = [p.image];
+  }
+  if (images.length === 0) {
+    images = ["/placeholder-product.jpg"];
+  }
+
+  // Category: server may populate categoryId as an object; frontend expects `category`
+  const categoryObj = normalizeCategory(p.category) ||
+    (p.categoryId && typeof p.categoryId === "object" ? normalizeCategory(p.categoryId) : undefined);
+  const categoryId = asString(p.categoryId) || categoryObj?.id || (typeof p.categoryId === "string" ? p.categoryId : "");
+
+  // Store: server may populate storeId as an object
+  const storeObj = p.store && typeof p.store === "object" ? (p.store as AnyRecord) : undefined;
+  const storeIdObj = p.storeId && typeof p.storeId === "object" ? (p.storeId as AnyRecord) : undefined;
+  const storeId = asString(p.storeId) || asString(storeObj?.id) || asString(storeObj?._id) || (typeof p.storeId === "string" ? p.storeId : undefined);
+  const store = storeObj || storeIdObj
+    ? {
+        id: asString(storeObj?.id) || asString(storeObj?._id) || asString(storeIdObj?._id) || asString(storeIdObj?.id) || storeId || "",
+        name: String((storeObj?.name ?? storeIdObj?.name) || "Store"),
+        status: (storeObj?.status ?? storeIdObj?.status) as any,
+        address: (storeObj?.address ?? storeIdObj?.address) as any,
+      }
+    : undefined;
+
+  return {
+    ...(p as Partial<Product>),
+    id,
+    name: String(p.name || ""),
+    slug: typeof p.slug === "string" ? p.slug : undefined,
+    description: String(p.description || ""),
+    price: regularPrice,
+    discountPrice: discountPrice && !Number.isNaN(discountPrice) ? discountPrice : null,
+    unit: String(p.unit || ""),
+    stock: Number(p.stock ?? 0) || 0,
+    images,
+    categoryId,
+    category: categoryObj,
+    storeId,
+    store: store as any,
+    isFeatured: Boolean(p.isFeatured),
+    isActive: typeof p.isActive === "boolean" ? p.isActive : (typeof p.isAvailable === "boolean" ? p.isAvailable : undefined),
     rating: p.rating ? Number(p.rating) : 0,
     reviewCount: p.reviewCount ? Number(p.reviewCount) : 0,
+    tags: Array.isArray(p.tags) ? (p.tags.filter((t): t is string => typeof t === "string")) : undefined,
+  };
+}
+
+function extractList<T>(res: unknown): { items: T[]; meta?: PaginatedResponse<T>["meta"] } {
+  const anyRes = res as AnyRecord;
+  // Shape: { success, data: { items: [...], meta: {...} } }
+  const data = anyRes?.data as AnyRecord | undefined;
+  if (data && !Array.isArray(data) && Array.isArray(data.items)) {
+    return { items: data.items as T[], meta: (data.meta as any) || (anyRes.meta as any) };
+  }
+  // Shape: { success, data: [...], meta: {...} }
+  if (Array.isArray(anyRes?.data)) {
+    return { items: anyRes.data as T[], meta: anyRes.meta as any };
+  }
+  // Shape: { data: { data: [...] , meta } }
+  if (data && !Array.isArray(data) && Array.isArray(data.data)) {
+    return { items: data.data as T[], meta: (data.meta as any) };
+  }
+  // Shape: axios-like / raw array
+  if (Array.isArray(anyRes)) {
+    return { items: anyRes as T[] };
+  }
+  return { items: [] };
+}
+
+function toPositiveInt(value: unknown, fallback: number) {
+  const n = Number(value);
+  if (Number.isFinite(n) && n > 0) return Math.floor(n);
+  return fallback;
+}
+
+function getDemoProductsResponse(filters: ProductFilters = {}): PaginatedResponse<Product> {
+  let items = [...demoProducts];
+
+  if (filters.search) {
+    const q = filters.search.toLowerCase();
+    items = items.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.category?.name.toLowerCase().includes(q),
+    );
+  }
+  if (filters.category) {
+    items = items.filter(
+      (p) =>
+        p.category?.slug === filters.category ||
+        p.categoryId === filters.category ||
+        p.id === filters.category,
+    );
+  }
+  if (filters.featured) {
+    items = items.filter((p) => p.isFeatured);
+  }
+  if (typeof filters.minPrice === "number") {
+    items = items.filter((p) => (p.discountPrice ?? p.price) >= filters.minPrice!);
+  }
+  if (typeof filters.maxPrice === "number") {
+    items = items.filter((p) => (p.discountPrice ?? p.price) <= filters.maxPrice!);
+  }
+  if (filters.inStock) {
+    items = items.filter((p) => p.stock > 0);
+  }
+
+  switch (filters.sort) {
+    case "price-asc":
+      items.sort((a, b) => (a.discountPrice ?? a.price) - (b.discountPrice ?? b.price));
+      break;
+    case "price-desc":
+      items.sort((a, b) => (b.discountPrice ?? b.price) - (a.discountPrice ?? a.price));
+      break;
+    case "name-asc":
+      items.sort((a, b) => a.name.localeCompare(b.name));
+      break;
+    case "rating":
+      items.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+      break;
+    default:
+      items.sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+  }
+
+  const page = filters.page || 1;
+  const limit = filters.limit || 12;
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const start = (page - 1) * limit;
+  const paged = items.slice(start, start + limit);
+
+  return {
+    data: paged.map((p) => ({ ...normalizeProduct(p), isDemo: true })),
+    meta: { total, page, limit, totalPages },
   };
 }
 
@@ -19,7 +198,9 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Paginat
     const res = await api.get<ApiResponse<Product[]> | PaginatedResponse<Product>>("/products", {
       params: {
         search: filters.search,
+        // Send both for compatibility: backend accepts `category` (slug) and/or `categoryId`.
         category: filters.category,
+        categoryId: filters.category,
         minPrice: filters.minPrice,
         maxPrice: filters.maxPrice,
         inStock: filters.inStock,
@@ -30,112 +211,72 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Paginat
       },
     });
 
-    // Support both {data, meta} and {data:{...}} shapes
-    const anyRes = res as unknown as {
-      data?: Product[] | { data?: Product[]; meta?: PaginatedResponse<Product>["meta"] };
-      meta?: PaginatedResponse<Product>["meta"];
-    };
+    const { items, meta } = extractList<unknown>(res);
+    const normalized = items.map(normalizeProduct).filter((p) => !!p.id && !!p.name);
 
-    if (Array.isArray(anyRes.data)) {
+    // Use real API products when available.
+    if (normalized.length > 0) {
       return {
-        data: anyRes.data.map(normalizeProduct),
-        meta: anyRes.meta || {
-          total: anyRes.data.length,
-          page: filters.page || 1,
-          limit: filters.limit || anyRes.data.length || 12,
-          totalPages: 1,
+        data: normalized,
+        meta: {
+          total: Number(meta?.total ?? normalized.length) || 0,
+          page: toPositiveInt(meta?.page ?? filters.page, 1),
+          limit: toPositiveInt(meta?.limit ?? filters.limit, normalized.length || 12),
+          totalPages: toPositiveInt(meta?.totalPages ?? 1, 1),
         },
       };
     }
 
-    if (anyRes.data && !Array.isArray(anyRes.data) && Array.isArray(anyRes.data.data)) {
-      return {
-        data: anyRes.data.data.map(normalizeProduct),
-        meta: anyRes.data.meta || { total: anyRes.data.data.length, page: 1, limit: 12, totalPages: 1 },
-      };
-    }
-
-    throw new Error("Unexpected products response");
-  } catch {
-    // Fallback to demo data for catalog browsing when backend is unavailable
-    let items = [...demoProducts];
-
-    if (filters.search) {
-      const q = filters.search.toLowerCase();
-      items = items.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.description.toLowerCase().includes(q) ||
-          p.category?.name.toLowerCase().includes(q),
-      );
-    }
-    if (filters.category) {
-      items = items.filter(
-        (p) => p.category?.slug === filters.category || p.categoryId === filters.category,
-      );
-    }
-    if (filters.featured) {
-      items = items.filter((p) => p.isFeatured);
-    }
-    if (typeof filters.minPrice === "number") {
-      items = items.filter((p) => (p.discountPrice ?? p.price) >= filters.minPrice!);
-    }
-    if (typeof filters.maxPrice === "number") {
-      items = items.filter((p) => (p.discountPrice ?? p.price) <= filters.maxPrice!);
-    }
-    if (filters.inStock) {
-      items = items.filter((p) => p.stock > 0);
-    }
-
-    switch (filters.sort) {
-      case "price-asc":
-        items.sort((a, b) => (a.discountPrice ?? a.price) - (b.discountPrice ?? b.price));
-        break;
-      case "price-desc":
-        items.sort((a, b) => (b.discountPrice ?? b.price) - (a.discountPrice ?? a.price));
-        break;
-      case "name-asc":
-        items.sort((a, b) => a.name.localeCompare(b.name));
-        break;
-      case "rating":
-        items.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-        break;
-      default:
-        items.sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
-    }
-
-    const page = filters.page || 1;
-    const limit = filters.limit || 12;
-    const total = items.length;
-    const totalPages = Math.max(1, Math.ceil(total / limit));
-    const start = (page - 1) * limit;
-    const paged = items.slice(start, start + limit);
-
-    return {
-      data: paged.map(normalizeProduct),
-      meta: { total, page, limit, totalPages },
-    };
+    // Backend returned an empty/invalid product list: keep storefront populated with demo products.
+    console.warn("[catalog] Product API returned no usable products; falling back to demo products.");
+    return getDemoProductsResponse(filters);
+  } catch (error) {
+    // Fallback to demo data when the real catalog API is unavailable.
+    console.warn("[catalog] Falling back to demo products:", error);
+    return getDemoProductsResponse(filters);
   }
 }
 
 export async function getProductById(id: string): Promise<Product | null> {
   try {
     const res = await api.get<ApiResponse<Product>>(`/products/${id}`);
-    const anyRes = res as unknown as { data?: Product };
-    if (anyRes?.data) return normalizeProduct(anyRes.data);
-    return null;
-  } catch {
-    return getDemoProductById(id) ? normalizeProduct(getDemoProductById(id)!) : null;
+    const anyRes = res as unknown as AnyRecord;
+    const payload = (anyRes?.data ?? anyRes) as unknown;
+    // Guard against API wrappers that return the full list shape by mistake.
+    if (payload && typeof payload === "object" && Array.isArray((payload as AnyRecord).items)) {
+      const found = ((payload as AnyRecord).items as unknown[]).find((x) => {
+        const r = x as AnyRecord;
+        return asString(r?.id) === id || asString(r?._id) === id;
+      });
+      if (found) return normalizeProduct(found);
+    } else {
+      const normalized = normalizeProduct(payload);
+      if (normalized.id && normalized.name) return normalized;
+    }
+
+    // API responded but product wasn't usable; fall back to demo for demo IDs/local browsing.
+    const demo = getDemoProductById(id);
+    return demo ? { ...normalizeProduct(demo), isDemo: true } : null;
+  } catch (error) {
+    console.warn("[catalog] Falling back to demo product:", error);
+    const demo = getDemoProductById(id);
+    return demo ? { ...normalizeProduct(demo), isDemo: true } : null;
   }
 }
 
 export async function getCategories(): Promise<Category[]> {
   try {
     const res = await api.get<ApiResponse<Category[]>>("/categories");
-    const anyRes = res as unknown as { data?: Category[] };
-    if (Array.isArray(anyRes?.data)) return anyRes.data;
-    throw new Error("Unexpected categories response");
-  } catch {
+    const { items } = extractList<unknown>(res);
+    const normalized = items
+      .map(normalizeCategory)
+      .filter((c): c is Category => !!c && !!c.id && !!c.name);
+    if (normalized.length > 0) return normalized;
+
+    console.warn("[catalog] Category API returned no usable categories; falling back to demo categories.");
+    return demoCategories;
+  } catch (error) {
+    console.warn("[catalog] Falling back to demo categories:", error);
     return demoCategories;
   }
 }

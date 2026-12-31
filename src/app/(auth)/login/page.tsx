@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
-import { toFrontendUrl } from "@/lib/utils";
+import { getSafeCallbackUrl, toFrontendUrl } from "@/lib/utils";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -31,7 +31,10 @@ function getDashboardPath(role?: string | null) {
 function LoginFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || searchParams.get("redirect") || "";
+  const callbackUrl = getSafeCallbackUrl(
+    searchParams.get("callbackUrl") || searchParams.get("redirect"),
+    "",
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 

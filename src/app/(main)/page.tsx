@@ -6,12 +6,11 @@ import {
   ShieldCheck,
   Leaf,
   Clock,
-  Sparkles,
   BadgeCheck,
   ShoppingBasket,
   Quote,
   Star,
-  PhoneCall,
+  Tag,
 } from "lucide-react";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { CategoryCard } from "@/components/home/category-card";
@@ -95,11 +94,15 @@ const testimonials = [
 ];
 
 export default async function HomePage() {
-  const [featuredRes, categories] = await Promise.all([
+  const [featuredRes, allProductsRes, categories] = await Promise.all([
     getProducts({ featured: true, limit: 8 }),
+    getProducts({ limit: 12, sort: "featured" }),
     getCategories(),
   ]);
   const featuredProducts = featuredRes.data;
+  const specialOfferProducts = allProductsRes.data
+    .filter((p) => typeof p.discountPrice === "number" && p.discountPrice !== null && p.discountPrice < p.price)
+    .slice(0, 4);
   const displayCategories = categories.slice(0, 6);
 
   return (
@@ -188,68 +191,43 @@ export default async function HomePage() {
         </Container>
       </section>
 
-      {/* Special Offer Banner */}
+      {/* Special Offers (separate section: discounted products only) */}
       <section className="section-padding bg-background">
         <Container>
-          <div className="relative overflow-hidden rounded-[2rem] bg-[#183d2a] text-white">
-            <div className="absolute inset-0 grain-overlay opacity-10 pointer-events-none" />
-            <div className="absolute -right-10 -top-10 h-64 w-64 rounded-full bg-lime/20 blur-3xl pointer-events-none" />
-            <div className="grid items-center gap-8 lg:grid-cols-2">
-              <div className="relative p-8 sm:p-10 lg:p-14">
-                <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-lime border border-white/10">
-                  <Sparkles className="h-4 w-4" />
-                  Special weekly offer
-                </p>
-                <h2 className="mt-6 font-display text-3xl sm:text-4xl lg:text-5xl font-semibold leading-tight text-balance">
-                  Eat fresh, spend less.
-                  <span className="text-lime"> Up to 30% off</span> on selected groceries.
-                </h2>
-                <p className="mt-5 max-w-lg text-white/75 leading-7">
-                  Stock up on your daily essentials with handpicked deals. Fresh produce,
-                  pantry staples, and more — delivered with care.
-                </p>
-                <div className="mt-8 flex flex-wrap items-center gap-4">
-                  <Link href="/shop">
-                    <Button size="lg" className="bg-lime text-[#18331f] hover:bg-[#c9ea6f]">
-                      Shop the offers
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                  <div className="flex items-center gap-3 text-sm text-white/80">
-                    <PhoneCall className="h-4 w-4 text-lime" />
-                    <span>Need help? +880 1700-000000</span>
-                  </div>
-                </div>
-                <div className="mt-10 grid grid-cols-3 gap-4 max-w-md">
-                  {[
-                    { value: "30%", label: "Max discount" },
-                    { value: "2k+", label: "Products" },
-                    { value: "24/7", label: "Support" },
-                  ].map((stat) => (
-                    <div key={stat.label} className="rounded-2xl bg-white/8 border border-white/10 px-4 py-4">
-                      <p className="font-display text-2xl font-semibold text-lime">{stat.value}</p>
-                      <p className="mt-1 text-xs text-white/65">{stat.label}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="relative h-[320px] sm:h-[420px] lg:h-full lg:min-h-[560px]">
-                <Image
-                  src="https://images.unsplash.com/photo-1540420773420-3366772f4999?q=80&w=1400&auto=format&fit=crop"
-                  alt="Fresh grocery offer"
-                  fill
-                  className="object-cover lg:rounded-l-[2rem]"
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#183d2a]/50 via-transparent to-transparent lg:bg-gradient-to-r lg:from-[#183d2a]/30" />
-                <div className="absolute bottom-6 left-6 glass-panel rounded-2xl px-5 py-4 text-charcoal">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-primary">Limited time</p>
-                  <p className="mt-1 font-display text-lg font-semibold">Fresh Basket Deal</p>
-                  <p className="text-sm text-muted-foreground">Save more on weekly essentials</p>
-                </div>
-              </div>
-            </div>
+          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between mb-10">
+            <SectionHeading
+              eyebrow="Special offers"
+              title="Save more on fresh deals"
+              description="Discounted grocery picks with real savings — only products with active offers appear here."
+            />
+            <Link href="/shop" className="shrink-0">
+              <Button variant="outline" className="group">
+                Shop now
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </Button>
+            </Link>
           </div>
+
+          {specialOfferProducts.length > 0 ? (
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {specialOfferProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-3xl border border-dashed border-border bg-[#f8faf7] p-12 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-lime/20 text-primary">
+                <Tag className="h-6 w-6" />
+              </div>
+              <h3 className="mt-4 font-display text-2xl font-semibold text-charcoal">No special offers right now</h3>
+              <p className="mt-2 text-muted-foreground max-w-md mx-auto">
+                Fresh deals will appear here when discounted products are available. Check back soon.
+              </p>
+              <Link href="/shop" className="inline-block mt-6">
+                <Button>Browse all products</Button>
+              </Link>
+            </div>
+          )}
         </Container>
       </section>
 

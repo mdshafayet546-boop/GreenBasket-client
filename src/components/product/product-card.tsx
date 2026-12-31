@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ShoppingCart, Star, Heart, Eye } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SafeImage } from "@/components/shared/safe-image";
 import { formatPrice, cn } from "@/lib/utils";
 import type { Product } from "@/types";
 import { useCart } from "@/providers/cart-provider";
+import { useSession } from "@/lib/auth-client";
 import { useState } from "react";
 
 interface ProductCardProps {
@@ -17,7 +20,9 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, className }: ProductCardProps) {
+  const router = useRouter();
   const { addItem } = useCart();
+  const { data: session, isPending } = useSession();
   const [liked, setLiked] = useState(false);
 
   const price = product.discountPrice ?? product.price;
@@ -28,11 +33,27 @@ export function ProductCard({ product, className }: ProductCardProps) {
   const outOfStock = product.stock <= 0;
   const fallbackImage = "https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=800&auto=format&fit=crop";
   const image = product.images?.[0] || fallbackImage;
+  const detailsHref = `/shop/${product.id}`;
+
+  const handleViewDetails = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (isPending) {
+      e.preventDefault();
+      return;
+    }
+    if (!session?.user) {
+      e.preventDefault();
+      toast.info("Please sign in to view product details.");
+      router.push(`/login?callbackUrl=${encodeURIComponent(detailsHref)}`);
+    }
+  };
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (outOfStock) return;
+    if (outOfStock || product.isDemo) {
+      if (product.isDemo) toast.info("Demo products are for preview only and can't be ordered.");
+      return;
+    }
     addItem({
       productId: product.id,
       name: product.name,
@@ -55,7 +76,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
       )}
     >
       <div className="relative aspect-[4/4.2] overflow-hidden bg-[#f6f8f4]">
-        <Link href={`/shop/${product.id}`} className="block h-full w-full">
+        <Link href={detailsHref} onClick={handleViewDetails} className="block h-full w-full">
           <SafeImage
             src={image}
             fallbackSrc={fallbackImage}
@@ -68,9 +89,14 @@ export function ProductCard({ product, className }: ProductCardProps) {
 
         {/* Badges */}
         <div className="absolute left-3 top-3 z-10 flex flex-col gap-2">
+          {product.isDemo && (
+            <Badge className="bg-white/95 text-primary border border-primary/20 shadow-sm">
+              Demo Product
+            </Badge>
+          )}
           {hasDiscount && (
             <Badge className="bg-[#e24d4d] text-white border-transparent shadow-sm">
-              -{discountPercent}%
+              {discountPercent}% OFF
             </Badge>
           )}
           {product.isFeatured && !hasDiscount && (
@@ -102,8 +128,9 @@ export function ProductCard({ product, className }: ProductCardProps) {
             <Heart className={cn("h-4 w-4", liked && "fill-current")} />
           </button>
           <Link
-            href={`/shop/${product.id}`}
-            aria-label="View product"
+            href={detailsHref}
+            onClick={handleViewDetails}
+            aria-label="View details"
             className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-muted-foreground shadow-sm backdrop-blur hover:bg-white hover:text-primary transition-all opacity-0 translate-x-2 group-hover:opacity-100 group-hover:translate-x-0"
           >
             <Eye className="h-4 w-4" />
@@ -114,12 +141,12 @@ export function ProductCard({ product, className }: ProductCardProps) {
         <div className="absolute inset-x-3 bottom-3 z-10 translate-y-2 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
           <Button
             onClick={handleAddToCart}
-            disabled={outOfStock}
+            disabled={outOfStock || !!product.isDemo}
             className="w-full rounded-xl shadow-md"
             size="sm"
           >
             <ShoppingCart className="h-4 w-4" />
-            {outOfStock ? "Out of stock" : "Add to cart"}
+            {outOfStock ? "Out of stock" : product.isDemo ? "Demo only" : "Add to cart"}
           </Button>
         </div>
       </div>
@@ -136,13 +163,16 @@ export function ProductCard({ product, className }: ProductCardProps) {
           </div>
         </div>
 
-        <Link href={`/shop/${product.id}`} className="block">
+        <Link href={detailsHref} onClick={handleViewDetails} className="block">
           <h3 className="font-display text-lg font-semibold leading-snug text-charcoal group-hover:text-primary transition-colors line-clamp-2">
             {product.name}
           </h3>
         </Link>
 
-        <p className="mt-1 text-sm text-muted-foreground">{product.unit}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {product.unit}
+          {product.store?.name ? <span className="text-muted-foreground/70"> • {product.store.name}</span> : null}
+        </p>
 
         <div className="mt-auto pt-4 flex items-end justify-between gap-3">
           <div className="flex items-baseline gap-2">
@@ -155,9 +185,9 @@ export function ProductCard({ product, className }: ProductCardProps) {
           </div>
           <button
             onClick={handleAddToCart}
-            disabled={outOfStock}
+            disabled={outOfStock || !!product.isDemo}
             className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-primary hover:bg-primary hover:text-white disabled:opacity-50 disabled:hover:bg-secondary disabled:hover:text-primary sm:hidden"
-            aria-label="Add to cart"
+            aria-label={product.isDemo ? "Demo product (not orderable)" : "Add to cart"}
           >
             <ShoppingCart className="h-4 w-4" />
           </button>

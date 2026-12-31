@@ -43,6 +43,8 @@ export interface Product {
   tags?: string[];
   createdAt?: string;
   updatedAt?: string;
+  /** Client-only fallback marker (never persisted to backend). */
+  isDemo?: boolean;
 }
 
 export interface Store {

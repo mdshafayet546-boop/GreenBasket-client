@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
-import { toFrontendUrl } from "@/lib/utils";
+import { getSafeCallbackUrl, toFrontendUrl } from "@/lib/utils";
 
 const passwordSchema = z
   .string()
@@ -39,7 +39,7 @@ type RegisterForm = z.infer<typeof registerSchema>;
 function RegisterFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "";
+  const callbackUrl = getSafeCallbackUrl(searchParams.get("callbackUrl"), "");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);

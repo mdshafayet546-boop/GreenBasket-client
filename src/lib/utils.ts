@@ -13,6 +13,25 @@ export function toFrontendUrl(path: string) {
   return `${base}${cleanPath}`;
 }
 
+/**
+ * Prevent open redirects: allow only same-origin relative paths.
+ * Returns fallback for empty, absolute, protocol-relative, or malformed values.
+ */
+export function getSafeCallbackUrl(
+  value: string | null | undefined,
+  fallback: string,
+) {
+  if (typeof value !== "string") return fallback;
+  const trimmed = value.trim();
+  if (!trimmed) return fallback;
+  // Must be a single leading slash path (e.g. /shop/123?x=1#y)
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return fallback;
+  if (trimmed.includes("\\")) return fallback;
+  // Block embedded schemes like /%2F... tricks are handled by browser as path; this is conservative.
+  if (/^[\s]*https?:/i.test(trimmed)) return fallback;
+  return trimmed;
+}
+
 export function formatPrice(amount: number, _currency = "BDT") {
   if (Number.isNaN(amount)) return "৳0";
   return `৳${amount.toLocaleString("en-BD", {

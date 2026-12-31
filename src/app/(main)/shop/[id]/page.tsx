@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Minus, Plus, ShoppingCart, Star, Truck, ShieldCheck, Store, BadgeCheck } from "lucide-react";
+import { toast } from "sonner";
 import { Container } from "@/components/shared/container";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -71,6 +72,10 @@ function ProductDetailsInner() {
   const image = product.images?.[0] || fallbackImage;
 
   const handleAdd = () => {
+    if (product.isDemo) {
+      toast.info("Demo products are for preview only and can't be ordered.");
+      return;
+    }
     addItem({
       productId: product.id,
       name: product.name,
