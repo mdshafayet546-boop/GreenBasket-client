@@ -1,36 +1,116 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GreenBasket – Smart Grocery Marketplace & Delivery System (Client)
 
-## Getting Started
+GreenBasket is a premium grocery marketplace web application built for **Assignment 10 (Category 07)**.  
+This repository contains the **frontend (client)** built with Next.js App Router, TypeScript, Tailwind CSS, and a real backend API integration.
 
-First, run the development server:
+## Live URL
+- Frontend Live Site: `https://your-greenbasket-client.vercel.app` (replace after deployment)
+- Backend API Base URL: `https://your-backend-domain.com/api/v1`
+
+## Project Purpose
+GreenBasket helps users shop fresh groceries online with a smooth, modern experience.  
+It supports role-based dashboards for:
+- **Admin** (manage managers, stores, categories, products, orders, transactions)
+- **Store Manager** (manage assigned store products and orders)
+- **Customer** (browse/shop, cart, checkout, orders, profile, AI grocery assistant)
+
+## Key Features
+- Responsive premium UI (mobile, tablet, desktop)
+- Animated hero slider and modern landing page sections
+- Dynamic products and categories (API-ready)
+- Shop page with search, filters, sorting, and pagination
+- Protected product details with intended-route redirect to login
+- Better Auth client integration (email/password + Google login)
+- Registration with role selection (**Customer / Store Manager only**)
+- Password validation and forgot/reset password pages
+- Cart management and checkout flow
+- SSLCommerz payment initiation through backend API
+- Role-based dashboards (Admin / Store Manager / Customer)
+- Dashboard analytics charts (Recharts) using backend data
+- Gemini AI Grocery Assistant chat UI connected to backend endpoint
+- Loading states, error handling, empty states, and custom 404 page
+
+## Technologies Used
+- Next.js 16 (App Router)
+- TypeScript (strict mode)
+- Tailwind CSS v4
+- Framer Motion
+- Lucide React
+- TanStack Query (React Query)
+- React Hook Form
+- Zod
+- Sonner (toast notifications)
+- Recharts
+- Better Auth (client)
+
+## NPM Packages
+Main packages used in this project:
+- `next`
+- `react`, `react-dom`
+- `typescript`
+- `tailwindcss`
+- `framer-motion`
+- `lucide-react`
+- `@tanstack/react-query`
+- `react-hook-form`
+- `@hookform/resolvers`
+- `zod`
+- `sonner`
+- `recharts`
+- `better-auth`
+- `clsx`
+- `tailwind-merge`
+- `class-variance-authority`
+
+## Environment Variables
+Create a `.env.local` file in the `client` folder (do not commit it).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+NEXT_PUBLIC_APP_NAME=GreenBasket
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_API_BASE_URL=http://localhost:5000/api/v1
+NEXT_PUBLIC_AUTH_BASE_URL=http://localhost:5000
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+A template is provided in `.env.example`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Setup & Run Locally
+1. Clone the repository
+   ```bash
+   git clone https://github.com/mdshafayet546-boop/GreenBasket-client.git
+   cd GreenBasket-client
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+2. Install dependencies
+   ```bash
+   npm install
+   ```
 
-## Learn More
+3. Configure environment variables
+   ```bash
+   cp .env.example .env.local
+   ```
+   Then update `.env.local` with your backend URLs.
 
-To learn more about Next.js, take a look at the following resources:
+4. Run the development server
+   ```bash
+   npm run dev
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+5. Open the app
+   - `http://localhost:3000`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Build for Production
+```bash
+npm run build
+npm run start
+```
 
-## Deploy on Vercel
+## Important Notes
+- This frontend expects a real backend for authentication, orders, dashboard stats, payments, and AI responses.
+- No secret keys should be stored in the frontend.
+- Admin registration is not publicly available in the UI.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## GitHub Repository
+- Client Repo: https://github.com/mdshafayet546-boop/GreenBasket-client.git
