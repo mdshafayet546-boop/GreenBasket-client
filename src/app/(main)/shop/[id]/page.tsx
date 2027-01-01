@@ -4,8 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Minus, Plus, ShoppingCart, Star, Truck, ShieldCheck, Store, BadgeCheck } from "lucide-react";
+import { ArrowLeft, Minus, Plus, ShoppingCart, Star, Truck, ShieldCheck, Store, BadgeCheck, Heart } from "lucide-react";
 import { toast } from "sonner";
+import { useSession } from "@/lib/auth-client";
+import { useToggleWishlist } from "@/lib/hooks/use-wishlist";
 import { Container } from "@/components/shared/container";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +31,8 @@ function ProductDetailsInner() {
   const id = params?.id;
   const { addItem } = useCart();
   const [quantity, setQuantity] = useState(1);
+  const { data: session } = useSession();
+  const wishlist = useToggleWishlist();
 
   const { data: product, isLoading, isError } = useQuery({
     queryKey: ["product", id],
@@ -171,6 +175,33 @@ function ProductDetailsInner() {
               <Button size="lg" onClick={handleAdd} disabled={outOfStock} className="sm:min-w-[220px]">
                 <ShoppingCart className="h-4 w-4" />
                 {outOfStock ? "Out of stock" : "Add to cart"}
+              </Button>
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                onClick={async () => {
+                  const role = (session?.user as { role?: string } | undefined)?.role;
+                  if (!session?.user) {
+                    toast.info("Please sign in to save items to your wishlist.");
+                    return;
+                  }
+                  if (role !== "CUSTOMER") {
+                    toast.info("Wishlist is available for customer accounts.");
+                    return;
+                  }
+                  try {
+                    const result = await wishlist.toggle(product.id);
+                    toast.success(result.wished ? "Saved to wishlist" : "Removed from wishlist");
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Failed to update wishlist");
+                  }
+                }}
+                className={wishlist.isWished(product.id) ? "border-red-200 text-red-600 hover:bg-red-50" : ""}
+                aria-label={wishlist.isWished(product.id) ? "Remove from wishlist" : "Save to wishlist"}
+              >
+                <Heart className={`h-4 w-4 ${wishlist.isWished(product.id) ? "fill-current" : ""}`} />
+                {wishlist.isWished(product.id) ? "Saved" : "Wishlist"}
               </Button>
             </div>
 

@@ -12,7 +12,7 @@ import { formatPrice, cn } from "@/lib/utils";
 import type { Product } from "@/types";
 import { useCart } from "@/providers/cart-provider";
 import { useSession } from "@/lib/auth-client";
-import { useState } from "react";
+import { useToggleWishlist } from "@/lib/hooks/use-wishlist";
 
 interface ProductCardProps {
   product: Product;
@@ -23,7 +23,8 @@ export function ProductCard({ product, className }: ProductCardProps) {
   const router = useRouter();
   const { addItem } = useCart();
   const { data: session, isPending } = useSession();
-  const [liked, setLiked] = useState(false);
+  const wishlist = useToggleWishlist();
+  const liked = wishlist.isWished(product.id);
 
   const price = product.discountPrice ?? product.price;
   const hasDiscount = !!product.discountPrice && product.discountPrice < product.price;
@@ -114,12 +115,28 @@ export function ProductCard({ product, className }: ProductCardProps) {
         {/* Quick actions */}
         <div className="absolute right-3 top-3 z-10 flex flex-col gap-2">
           <button
-            onClick={(e) => {
+            onClick={async (e) => {
               e.preventDefault();
               e.stopPropagation();
-              setLiked((v) => !v);
+              if (isPending) return;
+              if (!session?.user) {
+                toast.info("Please sign in to save items to your wishlist.");
+                router.push(`/login?callbackUrl=${encodeURIComponent(detailsHref)}`);
+                return;
+              }
+              const role = (session.user as { role?: string }).role;
+              if (role !== "CUSTOMER") {
+                toast.info("Wishlist is available for customer accounts.");
+                return;
+              }
+              try {
+                const result = await wishlist.toggle(product.id);
+                toast.success(result.wished ? "Saved to wishlist" : "Removed from wishlist");
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Failed to update wishlist");
+              }
             }}
-            aria-label="Add to wishlist"
+            aria-label={liked ? "Remove from wishlist" : "Add to wishlist"}
             className={cn(
               "inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-muted-foreground shadow-sm backdrop-blur hover:bg-white hover:text-red-500 transition-all",
               liked && "text-red-500",

@@ -11,11 +11,17 @@ import {
 import type { CartItem } from "@/types";
 import { toast } from "sonner";
 
+export type AddToCartResult = {
+  ok: boolean;
+  reason: "added" | "updated" | "invalid" | "store_mismatch" | "max_stock" | "out_of_stock";
+  addedQuantity: number;
+};
+
 interface CartContextValue {
   items: CartItem[];
   itemCount: number;
   subtotal: number;
-  addItem: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
+  addItem: (item: Omit<CartItem, "quantity">, quantity?: number) => AddToCartResult;
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
@@ -101,34 +107,45 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   }, [items, hydrated]);
 
-  const addItem = useCallback((item: Omit<CartItem, "quantity">, quantity = 1) => {
+  const addItem = useCallback((item: Omit<CartItem, "quantity">, quantity = 1): AddToCartResult => {
     if (!isValidCartProductId(item.productId)) {
       toast.info("This product is a demo preview and can't be added to cart. Please choose a real product from the shop.");
-      return;
+      return { ok: false, reason: "invalid", addedQuantity: 0 };
     }
 
-    setItems((prev) => {
-      const existing = prev.find((i) => i.productId === item.productId);
-      const existingStoreId = prev.find((i) => Boolean(i.storeId))?.storeId;
-      if (!existing && item.storeId && existingStoreId && item.storeId !== existingStoreId) {
-        toast.error("You can only order from one store at a time. Please complete or clear your current cart first.");
-        return prev;
+    const safeQty = Math.max(1, Math.floor(Number(quantity) || 1));
+    const existing = items.find((i) => i.productId === item.productId);
+    const existingStoreId = items.find((i) => Boolean(i.storeId))?.storeId;
+    const stockLimit = Number.isFinite(Number(item.stock)) && Number(item.stock) > 0 ? Math.floor(Number(item.stock)) : 99;
+
+    if (!existing && item.storeId && existingStoreId && item.storeId !== existingStoreId) {
+      toast.error("You can only order from one store at a time. Please complete or clear your current cart first.");
+      return { ok: false, reason: "store_mismatch", addedQuantity: 0 };
+    }
+
+    if (stockLimit <= 0) {
+      toast.error("This product is out of stock.");
+      return { ok: false, reason: "out_of_stock", addedQuantity: 0 };
+    }
+
+    if (existing) {
+      const nextQty = Math.min(existing.quantity + safeQty, stockLimit);
+      if (nextQty === existing.quantity) {
+        toast.info("Maximum stock limit reached");
+        return { ok: false, reason: "max_stock", addedQuantity: 0 };
       }
-      if (existing) {
-        const nextQty = Math.min(existing.quantity + quantity, item.stock || 99);
-        if (nextQty === existing.quantity) {
-          toast.info("Maximum stock limit reached");
-          return prev;
-        }
-        toast.success("Cart updated");
-        return prev.map((i) =>
-          i.productId === item.productId ? { ...i, quantity: nextQty } : i,
-        );
-      }
-      toast.success("Added to cart");
-      return [...prev, { ...item, quantity: Math.min(quantity, item.stock || 99) }];
-    });
-  }, []);
+      setItems((prev) =>
+        prev.map((i) => (i.productId === item.productId ? { ...i, quantity: nextQty, stock: stockLimit, price: item.price } : i)),
+      );
+      toast.success("Cart updated");
+      return { ok: true, reason: "updated", addedQuantity: nextQty - existing.quantity };
+    }
+
+    const nextQty = Math.min(safeQty, stockLimit);
+    setItems((prev) => [...prev, { ...item, quantity: nextQty }]);
+    toast.success("Added to cart");
+    return { ok: true, reason: "added", addedQuantity: nextQty };
+  }, [items]);
 
   const removeItem = useCallback((productId: string) => {
     setItems((prev) => prev.filter((i) => i.productId !== productId));

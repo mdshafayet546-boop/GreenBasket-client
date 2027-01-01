@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, CreditCard, Banknote, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Container } from "@/components/shared/container";
@@ -42,6 +43,7 @@ export default function CheckoutPage() {
 
 function CheckoutInner() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { items, subtotal, clearCart, removeInvalidItems } = useCart();
   const { data: session } = useSession();
   const user = session?.user as { name?: string; email?: string } | undefined;
@@ -161,8 +163,13 @@ function CheckoutInner() {
       }
 
       clearCart();
+      // Ensure My Orders / dashboard show the newly placed COD order immediately (global query staleTime is 60s).
+      await queryClient.invalidateQueries({ queryKey: ["my-orders"] });
+      await queryClient.invalidateQueries({ queryKey: ["customer-stats"] });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       toast.success("Order placed successfully!");
       router.push("/dashboard/customer/orders");
+      router.refresh();
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to place order. Please try again.";
       toast.error(message);

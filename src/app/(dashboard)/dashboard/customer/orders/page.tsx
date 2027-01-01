@@ -22,6 +22,7 @@ export default function CustomerOrdersPage() {
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["my-orders"],
     queryFn: getMyOrders,
+    refetchOnMount: "always",
   });
 
   const orders: Order[] = ((data as unknown as { data?: Order[] })?.data || []) as Order[];

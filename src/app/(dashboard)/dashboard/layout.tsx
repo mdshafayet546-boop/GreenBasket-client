@@ -18,6 +18,7 @@ import {
   PlusSquare,
   Tags,
   ClipboardList,
+  Heart,
 } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
 import { AuthGuard } from "@/components/auth/auth-guard";
@@ -51,6 +52,7 @@ const customerNav: NavItem[] = [
   { href: "/dashboard/customer", label: "Overview", icon: LayoutDashboard },
   { href: "/cart", label: "My Cart", icon: ShoppingCart },
   { href: "/dashboard/customer/orders", label: "My Orders", icon: Package },
+  { href: "/dashboard/customer/wishlist", label: "Wishlist", icon: Heart },
   { href: "/dashboard/customer/assistant", label: "AI Assistant", icon: Bot },
   { href: "/dashboard/profile", label: "Profile", icon: User },
 ];

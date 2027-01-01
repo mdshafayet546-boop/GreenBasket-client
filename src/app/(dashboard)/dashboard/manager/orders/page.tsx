@@ -53,7 +53,7 @@ function formatStatusLabel(status: string): string {
 
 export default function ManagerOrdersPage() {
   const queryClient = useQueryClient();
-  const { data, isLoading, isError, error } = useQuery({ queryKey: ["manager-orders"], queryFn: getManagerOrders });
+  const { data, isLoading, isError, error } = useQuery({ queryKey: ["manager-orders"], queryFn: getManagerOrders, refetchOnMount: "always" });
   const orders: Order[] = ((data as unknown as { data?: Order[] })?.data || []);
   const [selectedStatuses, setSelectedStatuses] = useState<Record<string, BackendOrderStatus | "">>({});
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
