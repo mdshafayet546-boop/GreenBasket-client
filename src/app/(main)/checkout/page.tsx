@@ -99,6 +99,12 @@ function CheckoutInner() {
       return;
     }
 
+    const storeIds = Array.from(new Set(validItems.map((item) => item.storeId).filter((id): id is string => Boolean(id))));
+    if (storeIds.length > 1) {
+      toast.error("Your cart contains items from different stores. Please place separate orders for each store.");
+      return;
+    }
+
     setIsPlacing(true);
     try {
       const deliveryAddress = [values.address, values.area, values.city, values.postalCode]

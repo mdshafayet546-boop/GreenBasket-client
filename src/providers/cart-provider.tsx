@@ -109,6 +109,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     setItems((prev) => {
       const existing = prev.find((i) => i.productId === item.productId);
+      const existingStoreId = prev.find((i) => Boolean(i.storeId))?.storeId;
+      if (!existing && item.storeId && existingStoreId && item.storeId !== existingStoreId) {
+        toast.error("You can only order from one store at a time. Please complete or clear your current cart first.");
+        return prev;
+      }
       if (existing) {
         const nextQty = Math.min(existing.quantity + quantity, item.stock || 99);
         if (nextQty === existing.quantity) {
