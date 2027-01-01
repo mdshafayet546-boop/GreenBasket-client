@@ -19,6 +19,11 @@ import { formatPrice } from "@/lib/utils";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { createOrder, initPayment } from "@/lib/services/orders";
 import { useSession } from "@/lib/auth-client";
+import { getDashboardPathForRole, normalizeRole } from "@/lib/roles";
+
+// POST /api/v1/orders is authorize("customer") on the backend, so checkout is a
+// customer-only surface. Module-level constant keeps AuthGuard's effect stable.
+const CHECKOUT_ROLES: Array<"admin" | "customer"> = ["customer"];
 
 const schema = z.object({
   name: z.string().min(2, "Name is required"),
@@ -35,7 +40,7 @@ type FormValues = z.infer<typeof schema>;
 
 export default function CheckoutPage() {
   return (
-    <AuthGuard>
+    <AuthGuard allowedRoles={CHECKOUT_ROLES}>
       <CheckoutInner />
     </AuthGuard>
   );
@@ -46,7 +51,8 @@ function CheckoutInner() {
   const queryClient = useQueryClient();
   const { items, subtotal, clearCart, removeInvalidItems } = useCart();
   const { data: session } = useSession();
-  const user = session?.user as { name?: string; email?: string } | undefined;
+  const user = session?.user as { name?: string; email?: string; role?: unknown } | undefined;
+  const role = normalizeRole(user?.role);
   const [isPlacing, setIsPlacing] = useState(false);
 
   const deliveryCharge = subtotal > 0 ? (subtotal >= 1000 ? 0 : 60) : 0;
@@ -76,6 +82,19 @@ function CheckoutInner() {
 
   const onSubmit = async (values: FormValues) => {
     if (isPlacing) return; // Prevent duplicate submissions while a request is in flight.
+
+    // Defense in depth: only customer sessions may create orders. The backend
+    // enforces authorize("customer") as well — this avoids a guaranteed 403 for
+    // signed-in managers/admins and never lets an unknown role submit.
+    if (role !== "customer") {
+      toast.error(
+        role
+          ? "Only customer accounts can place orders. Please sign in with a customer account."
+          : "We couldn't verify your account role. Please sign in again.",
+      );
+      router.replace((role && getDashboardPathForRole(role)) || "/dashboard");
+      return;
+    }
 
     if (items.length === 0) {
       toast.error("Your cart is empty.");

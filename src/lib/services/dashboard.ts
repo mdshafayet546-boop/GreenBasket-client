@@ -22,7 +22,13 @@ export async function deactivateManager(managerId: string) {
   return api.patch<ApiResponse<User>>(`/users/managers/${managerId}/deactivate`, {});
 }
 export async function getAdminStores() {
+  // Backend returns { data: { items, meta } } for this endpoint.
   return api.get<ApiResponse<Store[]>>("/stores");
+}
+
+export async function assignManagerToStore(storeId: string, managerId: string) {
+  // Admin-only endpoint: PATCH /stores/:id/assign-manager  body: { managerId }
+  return api.patch<ApiResponse<Store>>(`/stores/${storeId}/assign-manager`, { managerId });
 }
 export async function getAdminOrders() {
   // Backend exposes protected admin/store-manager order listing at /orders/store.

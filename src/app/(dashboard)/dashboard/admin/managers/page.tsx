@@ -12,21 +12,30 @@ import type { User } from "@/types";
 
 type ManagerStatusAction = "activate" | "deactivate";
 
+// GET /users items are raw Mongo docs: they carry _id, not id (no toJSON transform).
+// Status source of truth is the backend's isActive (written by setManagerActivation).
+type ManagerRow = User & { _id?: string; isActive?: boolean };
+const rowId = (manager: ManagerRow): string => manager._id || manager.id;
+// Backend default is isActive: true, so only an explicit false counts as inactive.
+const isInactiveManager = (manager: ManagerRow): boolean => manager.isActive === false;
+
 export default function AdminManagersPage() {
   const queryClient = useQueryClient();
   const { data: session } = useSession();
   const currentUserId = session?.user?.id;
   const { data, isLoading, isError, error } = useQuery({ queryKey: ["admin-managers"], queryFn: getAdminManagers });
-  const users: User[] = ((data as unknown as { data?: User[] })?.data || []);
+  // GET /users returns { data: { items, meta } } — extract the array safely.
+  const payload = (data as unknown as { data?: ManagerRow[] | { items?: ManagerRow[] } } | undefined)?.data;
+  const users: ManagerRow[] = Array.isArray(payload) ? payload : (payload?.items ?? []);
   const [pendingManagerId, setPendingManagerId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<ManagerStatusAction | null>(null);
 
-  const handleStatusChange = async (manager: User) => {
+  const handleStatusChange = async (manager: ManagerRow) => {
     if (pendingManagerId) return;
 
-    const isInactive = Boolean(manager.isBanned);
+    const isInactive = isInactiveManager(manager);
     const action: ManagerStatusAction = isInactive ? "activate" : "deactivate";
-    const isSelf = Boolean(currentUserId && currentUserId === manager.id);
+    const isSelf = Boolean(currentUserId && currentUserId === rowId(manager));
     if (isSelf) {
       toast.error("You cannot change your own account status.");
       return;
@@ -39,24 +48,28 @@ export default function AdminManagersPage() {
     );
     if (!confirmed) return;
 
-    setPendingManagerId(manager.id);
+    setPendingManagerId(rowId(manager));
     setPendingAction(action);
 
     try {
       const response = action === "activate"
-        ? await activateManager(manager.id)
-        : await deactivateManager(manager.id);
+        ? await activateManager(rowId(manager))
+        : await deactivateManager(rowId(manager));
 
-      const updatedManager = response.data;
-      queryClient.setQueryData<{ data?: User[] } | undefined>(["admin-managers"], (previous) => {
-        if (!previous?.data) return previous;
+      // Response is the updated user doc (isActive is the backend's source of truth).
+      const updatedManager = response.data as ManagerRow;
+      queryClient.setQueryData<{ data?: ManagerRow[] | { items?: ManagerRow[] } } | undefined>(["admin-managers"], (previous) => {
+        const cached = previous?.data;
+        const list = Array.isArray(cached) ? cached : cached?.items;
+        if (!list) return previous;
+        const updated = list.map((existing) =>
+          rowId(existing) === rowId(manager)
+            ? { ...existing, isActive: updatedManager.isActive ?? !isInactive }
+            : existing,
+        );
         return {
           ...previous,
-          data: previous.data.map((existing) =>
-            existing.id === manager.id
-              ? { ...existing, isBanned: updatedManager?.isBanned ?? !isInactive }
-              : existing,
-          ),
+          data: Array.isArray(cached) ? updated : { ...(cached || {}), items: updated },
         };
       });
 
@@ -95,12 +108,12 @@ export default function AdminManagersPage() {
               </thead>
               <tbody>
                 {users.map((u) => {
-                  const isInactive = Boolean(u.isBanned);
-                  const isPending = pendingManagerId === u.id;
-                  const isSelf = Boolean(currentUserId && currentUserId === u.id);
+                  const isInactive = isInactiveManager(u);
+                  const isPending = pendingManagerId === rowId(u);
+                  const isSelf = Boolean(currentUserId && currentUserId === rowId(u));
 
                   return (
-                    <tr key={u.id} className="border-b border-border/50 last:border-0">
+                    <tr key={rowId(u)} className="border-b border-border/50 last:border-0">
                       <td className="py-4 pr-4 font-medium text-foreground">{u.name}</td>
                       <td className="py-4 pr-4 text-muted-foreground">{u.email}</td>
                       <td className="py-4 pr-4 text-muted-foreground">{u.role}</td>
