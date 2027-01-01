@@ -7,6 +7,8 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { getManagerStats } from "@/lib/services/dashboard";
 import { formatPrice } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useSession } from "@/lib/auth-client";
+import { normalizeRole } from "@/lib/roles";
 import type { DashboardStats } from "@/types";
 
 type ManagerStats = DashboardStats & {
@@ -19,9 +21,14 @@ type ManagerStats = DashboardStats & {
 };
 
 export default function ManagerOverviewPage() {
+  const { data: session } = useSession();
+  const role = normalizeRole((session?.user as { role?: unknown } | undefined)?.role);
+
+  // Only store managers may hit /dashboard/manager/stats (backend enforces authorize("store_manager")).
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["manager-stats"],
     queryFn: getManagerStats,
+    enabled: role === "store_manager",
   });
 
   const stats = data?.data as ManagerStats | undefined;

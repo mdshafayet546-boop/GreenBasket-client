@@ -7,6 +7,8 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { getAdminStats } from "@/lib/services/dashboard";
 import { formatPrice } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useSession } from "@/lib/auth-client";
+import { normalizeRole } from "@/lib/roles";
 
 const COLORS = ["#1f6a45", "#b9dd5b", "#f59e0b", "#ef4444", "#60a5fa", "#8b5cf6"];
 
@@ -47,9 +49,14 @@ type AdminStatsResponse = {
 };
 
 export default function AdminOverviewPage() {
+  const { data: session } = useSession();
+  const role = normalizeRole((session?.user as { role?: unknown } | undefined)?.role);
+
+  // Only admins may hit /dashboard/admin/stats (backend enforces authorize("admin")).
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["admin-stats"],
     queryFn: getAdminStats,
+    enabled: role === "admin",
   });
 
   const stats = ((data as { data?: AdminStatsResponse } | undefined)?.data) ?? {};

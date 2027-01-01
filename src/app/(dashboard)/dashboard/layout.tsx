@@ -84,9 +84,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
   // Basic role-area protection on the client (backend must also enforce).
   useEffect(() => {
-    if (!user?.role) return;
     if (!role) {
-      // Unknown role: never guess. Dashboard index shows a safe error.
+      // Role missing or unknown: never guess and never mount role-specific pages.
       if (pathname !== "/dashboard") router.replace("/dashboard");
       return;
     }
@@ -101,13 +100,14 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     } else if (role === "customer" && (isAdminArea || isManagerArea)) {
       router.replace("/dashboard/customer");
     }
-  }, [pathname, role, router, user?.role]);
+  }, [pathname, role, router]);
 
   const roleAreaMismatch =
     (role === "admin" && (pathname.startsWith("/dashboard/manager") || pathname.startsWith("/dashboard/customer"))) ||
     (role === "store_manager" && (pathname.startsWith("/dashboard/admin") || pathname.startsWith("/dashboard/customer"))) ||
     (role === "customer" && (pathname.startsWith("/dashboard/admin") || pathname.startsWith("/dashboard/manager")));
-  const roleUnknown = Boolean(user?.role) && !role && pathname !== "/dashboard";
+  // No role yet (stale/missing session role): hold children so no role-gated API is fetched.
+  const roleUnresolved = !role && pathname !== "/dashboard";
 
   const handleSignOut = async () => {
     try {
@@ -181,7 +181,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl">
-            {roleUnknown || roleAreaMismatch ? (
+            {roleUnresolved || roleAreaMismatch ? (
               <div className="min-h-[40vh] flex items-center justify-center text-muted-foreground">Redirecting...</div>
             ) : (
               children

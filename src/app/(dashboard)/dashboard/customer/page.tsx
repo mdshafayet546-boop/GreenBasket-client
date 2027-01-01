@@ -8,6 +8,8 @@ import { getCustomerStats } from "@/lib/services/dashboard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { formatPrice, formatDate } from "@/lib/utils";
+import { useSession } from "@/lib/auth-client";
+import { normalizeRole } from "@/lib/roles";
 import type { DashboardStats, Order } from "@/types";
 
 type CustomerStats = DashboardStats & {
@@ -18,9 +20,16 @@ type CustomerStats = DashboardStats & {
 };
 
 export default function CustomerOverviewPage() {
+  const { data: session } = useSession();
+  const role = normalizeRole((session?.user as { role?: unknown } | undefined)?.role);
+
+  // Only customers may hit /dashboard/customer/stats (backend enforces authorize("customer")).
+  // Never issue this request from another role, even if this page is briefly mounted
+  // because of a stale/missing session role.
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["customer-stats"],
     queryFn: getCustomerStats,
+    enabled: role === "customer",
   });
 
   const stats = data?.data as CustomerStats | undefined;
