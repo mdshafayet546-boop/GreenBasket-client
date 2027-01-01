@@ -1,5 +1,5 @@
 import { api } from "@/lib/api-client";
-import type { ApiResponse, DashboardStats, Order, Product, User, Category } from "@/types";
+import type { ApiResponse, DashboardStats, Order, Product, User, Category, Store } from "@/types";
 
 export async function getAdminStats() {
   return api.get<ApiResponse<DashboardStats>>("/dashboard/admin/stats");
@@ -22,7 +22,7 @@ export async function deactivateManager(managerId: string) {
   return api.patch<ApiResponse<User>>(`/users/managers/${managerId}/deactivate`, {});
 }
 export async function getAdminStores() {
-  return api.get<ApiResponse<any[]>>("/stores");
+  return api.get<ApiResponse<Store[]>>("/stores");
 }
 export async function getAdminOrders() {
   // Backend exposes protected admin/store-manager order listing at /orders/store.

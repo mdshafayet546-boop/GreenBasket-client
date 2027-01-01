@@ -7,7 +7,7 @@ import type { Product } from "@/types";
 
 export default function AdminProductsPage() {
   const { data, isLoading, isError, error } = useQuery({ queryKey: ["admin-products"], queryFn: getAdminProducts });
-  const products: Product[] = ((data as any)?.data || []);
+  const products: Product[] = data?.data ?? [];
   return (
     <div className="space-y-6">
       <div><p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Admin</p><h1 className="mt-2 font-display text-3xl font-semibold text-charcoal">Products</h1><p className="mt-2 text-muted-foreground">View all products across stores.</p></div>

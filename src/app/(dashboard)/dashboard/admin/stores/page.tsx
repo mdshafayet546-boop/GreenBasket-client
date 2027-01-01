@@ -2,10 +2,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { getAdminStores } from "@/lib/services/dashboard";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Store } from "@/types";
+
+type StoreRow = Store & { manager?: { name?: string | null } | null };
 
 export default function AdminStoresPage() {
   const { data, isLoading, isError, error } = useQuery({ queryKey: ["admin-stores"], queryFn: getAdminStores });
-  const stores: any[] = ((data as any)?.data || []);
+  const stores = (data?.data ?? []) as StoreRow[];
   return (
     <div className="space-y-6">
       <div><p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Admin</p><h1 className="mt-2 font-display text-3xl font-semibold text-charcoal">Stores</h1><p className="mt-2 text-muted-foreground">View and manage marketplace stores.</p></div>

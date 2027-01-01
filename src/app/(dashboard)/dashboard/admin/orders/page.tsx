@@ -7,7 +7,7 @@ import type { Order } from "@/types";
 
 export default function AdminOrdersPage() {
   const { data, isLoading, isError, error } = useQuery({ queryKey: ["admin-orders"], queryFn: getAdminOrders });
-  const orders: Order[] = ((data as any)?.data || []);
+  const orders: Order[] = data?.data ?? [];
   return (
     <div className="space-y-6">
       <div><p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Admin</p><h1 className="mt-2 font-display text-3xl font-semibold text-charcoal">Orders</h1><p className="mt-2 text-muted-foreground">Monitor all marketplace orders.</p></div>

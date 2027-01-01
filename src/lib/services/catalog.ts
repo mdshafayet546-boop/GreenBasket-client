@@ -70,12 +70,12 @@ function normalizeProduct(raw: unknown): Product {
   const storeObj = p.store && typeof p.store === "object" ? (p.store as AnyRecord) : undefined;
   const storeIdObj = p.storeId && typeof p.storeId === "object" ? (p.storeId as AnyRecord) : undefined;
   const storeId = asString(p.storeId) || asString(storeObj?.id) || asString(storeObj?._id) || (typeof p.storeId === "string" ? p.storeId : undefined);
+  const storeAddress = storeObj?.address ?? storeIdObj?.address;
   const store = storeObj || storeIdObj
     ? {
         id: asString(storeObj?.id) || asString(storeObj?._id) || asString(storeIdObj?._id) || asString(storeIdObj?.id) || storeId || "",
         name: String((storeObj?.name ?? storeIdObj?.name) || "Store"),
-        status: (storeObj?.status ?? storeIdObj?.status) as any,
-        address: (storeObj?.address ?? storeIdObj?.address) as any,
+        address: typeof storeAddress === "string" ? storeAddress : undefined,
       }
     : undefined;
 
@@ -93,7 +93,7 @@ function normalizeProduct(raw: unknown): Product {
     categoryId,
     category: categoryObj,
     storeId,
-    store: store as any,
+    store,
     isFeatured: Boolean(p.isFeatured),
     isActive: typeof p.isActive === "boolean" ? p.isActive : (typeof p.isAvailable === "boolean" ? p.isAvailable : undefined),
     rating: p.rating ? Number(p.rating) : 0,
@@ -103,23 +103,26 @@ function normalizeProduct(raw: unknown): Product {
 }
 
 function extractList<T>(res: unknown): { items: T[]; meta?: PaginatedResponse<T>["meta"] } {
-  const anyRes = res as AnyRecord;
+  const anyRes = (res && typeof res === "object" ? (res as AnyRecord) : {}) as AnyRecord;
   // Shape: { success, data: { items: [...], meta: {...} } }
   const data = anyRes?.data as AnyRecord | undefined;
   if (data && !Array.isArray(data) && Array.isArray(data.items)) {
-    return { items: data.items as T[], meta: (data.meta as any) || (anyRes.meta as any) };
+    return {
+      items: data.items as T[],
+      meta: (data.meta as PaginatedResponse<T>["meta"] | undefined) || (anyRes.meta as PaginatedResponse<T>["meta"] | undefined),
+    };
   }
   // Shape: { success, data: [...], meta: {...} }
   if (Array.isArray(anyRes?.data)) {
-    return { items: anyRes.data as T[], meta: anyRes.meta as any };
+    return { items: anyRes.data as T[], meta: anyRes.meta as PaginatedResponse<T>["meta"] | undefined };
   }
   // Shape: { data: { data: [...] , meta } }
   if (data && !Array.isArray(data) && Array.isArray(data.data)) {
-    return { items: data.data as T[], meta: (data.meta as any) };
+    return { items: data.data as T[], meta: data.meta as PaginatedResponse<T>["meta"] | undefined };
   }
   // Shape: axios-like / raw array
-  if (Array.isArray(anyRes)) {
-    return { items: anyRes as T[] };
+  if (Array.isArray(res)) {
+    return { items: res as T[] };
   }
   return { items: [] };
 }

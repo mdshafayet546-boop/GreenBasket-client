@@ -15,7 +15,6 @@ import {
   LogOut,
   Menu,
   X,
-  BarChart3,
   PlusSquare,
   Tags,
   ClipboardList,

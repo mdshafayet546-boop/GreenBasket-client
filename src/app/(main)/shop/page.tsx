@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight } from "lucide-react";
@@ -26,7 +26,13 @@ function ShopPageInner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const [searchInput, setSearchInput] = useState(searchParams.get("search") || "");
+  const urlSearch = searchParams.get("search") || "";
+  const [searchInput, setSearchInput] = useState(urlSearch);
+  const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
+  if (urlSearch !== prevUrlSearch) {
+    setPrevUrlSearch(urlSearch);
+    setSearchInput(urlSearch);
+  }
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const filters: ProductFilters = useMemo(() => {
@@ -43,10 +49,6 @@ function ShopPageInner() {
       page: page ? Number(page) : 1,
       limit: 12,
     };
-  }, [searchParams]);
-
-  useEffect(() => {
-    setSearchInput(searchParams.get("search") || "");
   }, [searchParams]);
 
   const { data: categories = [] } = useQuery({

@@ -6,7 +6,7 @@ import type { Category } from "@/types";
 
 export default function AdminCategoriesPage() {
   const { data, isLoading, isError, error } = useQuery({ queryKey: ["admin-categories"], queryFn: getAdminCategories });
-  const categories: Category[] = ((data as any)?.data || []);
+  const categories: Category[] = data?.data ?? [];
   return (
     <div className="space-y-6">
       <div><p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Admin</p><h1 className="mt-2 font-display text-3xl font-semibold text-charcoal">Categories</h1><p className="mt-2 text-muted-foreground">Manage product categories.</p></div>

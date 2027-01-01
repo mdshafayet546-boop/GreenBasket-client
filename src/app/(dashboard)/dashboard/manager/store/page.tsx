@@ -2,13 +2,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { ApiResponse, Store } from "@/types";
 
 export default function ManagerStorePage() {
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["my-store"],
-    queryFn: () => api.get<any>("/stores/my-store"),
+    queryFn: () => api.get<ApiResponse<Store>>("/stores/my-store"),
   });
-  const store = (data as any)?.data;
+  const store = data?.data;
 
   return (
     <div className="space-y-6">

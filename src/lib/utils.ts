@@ -32,7 +32,7 @@ export function getSafeCallbackUrl(
   return trimmed;
 }
 
-export function formatPrice(amount: number, _currency = "BDT") {
+export function formatPrice(amount: number) {
   if (Number.isNaN(amount)) return "৳0";
   return `৳${amount.toLocaleString("en-BD", {
     minimumFractionDigits: 0,

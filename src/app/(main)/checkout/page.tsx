@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, CreditCard, Banknote, ShieldCheck } from "lucide-react";
@@ -53,7 +53,7 @@ function CheckoutInner() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     formState: { errors },
   } = useForm<FormValues>({
@@ -70,7 +70,7 @@ function CheckoutInner() {
     },
   });
 
-  const paymentMethod = watch("paymentMethod");
+  const paymentMethod = useWatch({ control, name: "paymentMethod" }) ?? "COD";
 
   const onSubmit = async (values: FormValues) => {
     if (items.length === 0) {
@@ -133,7 +133,7 @@ function CheckoutInner() {
           return;
         }
         clearCart();
-        window.location.href = paymentUrl;
+        window.location.assign(paymentUrl);
         return;
       }
 

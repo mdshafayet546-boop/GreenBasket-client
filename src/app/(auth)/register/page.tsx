@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, Loader2, Mail, Lock, User, Image as ImageIcon } from "lucide-react";
@@ -48,7 +48,7 @@ function RegisterFormInner() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<RegisterForm>({
@@ -63,7 +63,7 @@ function RegisterFormInner() {
     },
   });
 
-  const selectedRole = watch("role");
+  const selectedRole = useWatch({ control, name: "role" }) ?? "CUSTOMER";
 
   const onSubmit = async (values: RegisterForm) => {
     try {

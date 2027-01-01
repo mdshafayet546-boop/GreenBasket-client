@@ -8,7 +8,14 @@ import { getCustomerStats } from "@/lib/services/dashboard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { formatPrice, formatDate } from "@/lib/utils";
-import type { Order } from "@/types";
+import type { DashboardStats, Order } from "@/types";
+
+type CustomerStats = DashboardStats & {
+  recentOrders?: Order[];
+  completedOrders?: number;
+  cancelledOrders?: number;
+  deliveredOrders?: number;
+};
 
 export default function CustomerOverviewPage() {
   const { data, isLoading, isError, error } = useQuery({
@@ -16,8 +23,8 @@ export default function CustomerOverviewPage() {
     queryFn: getCustomerStats,
   });
 
-  const stats = (data as unknown as { data?: any })?.data || {};
-  const recentOrders: Order[] = stats.recentOrders || [];
+  const stats = data?.data as CustomerStats | undefined;
+  const recentOrders: Order[] = stats?.recentOrders ?? [];
 
   if (isLoading) {
     return <div className="space-y-6"><h1 className="font-display text-3xl font-semibold text-charcoal">My Dashboard</h1><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{Array.from({length:4}).map((_,i)=><Skeleton key={i} className="h-32 rounded-3xl" />)}</div></div>;
@@ -47,10 +54,10 @@ export default function CustomerOverviewPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard title="Total Orders" value={stats.totalOrders ?? 0} icon={ShoppingCart} tone="green" />
-        <StatCard title="Pending Orders" value={stats.pendingOrders ?? 0} icon={Clock} tone="amber" />
-        <StatCard title="Completed Orders" value={stats.completedOrders ?? stats.deliveredOrders ?? 0} icon={CheckCircle2} tone="lime" />
-        <StatCard title="Cancelled Orders" value={stats.cancelledOrders ?? 0} icon={XCircle} tone="amber" />
+        <StatCard title="Total Orders" value={stats?.totalOrders ?? 0} icon={ShoppingCart} tone="green" />
+        <StatCard title="Pending Orders" value={stats?.pendingOrders ?? 0} icon={Clock} tone="amber" />
+        <StatCard title="Completed Orders" value={stats?.completedOrders ?? stats?.deliveredOrders ?? 0} icon={CheckCircle2} tone="lime" />
+        <StatCard title="Cancelled Orders" value={stats?.cancelledOrders ?? 0} icon={XCircle} tone="amber" />
       </div>
 
       <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-sm">

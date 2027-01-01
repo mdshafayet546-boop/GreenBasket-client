@@ -7,6 +7,16 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { getManagerStats } from "@/lib/services/dashboard";
 import { formatPrice } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { DashboardStats } from "@/types";
+
+type ManagerStats = DashboardStats & {
+  availableProducts?: number;
+  lowStockProducts?: number;
+  outOfStockProducts?: number;
+  completedOrders?: number;
+  totalSales?: number;
+  dailySales?: { month: string; revenue: number; orders: number }[];
+};
 
 export default function ManagerOverviewPage() {
   const { data, isLoading, isError, error } = useQuery({
@@ -14,7 +24,7 @@ export default function ManagerOverviewPage() {
     queryFn: getManagerStats,
   });
 
-  const stats = (data as unknown as { data?: any })?.data || {};
+  const stats = data?.data as ManagerStats | undefined;
 
   if (isLoading) {
     return <div className="space-y-6"><div><h1 className="font-display text-3xl font-semibold text-charcoal">Store Manager Overview</h1></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{Array.from({length:8}).map((_,i)=><Skeleton key={i} className="h-32 rounded-3xl" />)}</div></div>;
@@ -30,7 +40,7 @@ export default function ManagerOverviewPage() {
     );
   }
 
-  const salesData = stats.monthlyRevenue || stats.dailySales || [];
+  const salesData = stats?.monthlyRevenue || stats?.dailySales || [];
 
   return (
     <div className="space-y-8">
@@ -41,14 +51,14 @@ export default function ManagerOverviewPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard title="Total Products" value={stats.totalProducts ?? 0} icon={Package} tone="green" />
-        <StatCard title="Available Products" value={stats.availableProducts ?? 0} icon={CheckCircle2} tone="lime" />
-        <StatCard title="Low Stock" value={stats.lowStockProducts ?? 0} icon={AlertTriangle} tone="amber" />
-        <StatCard title="Out of Stock" value={stats.outOfStockProducts ?? 0} icon={XCircle} tone="amber" />
-        <StatCard title="Total Orders" value={stats.totalOrders ?? 0} icon={ShoppingCart} tone="blue" />
-        <StatCard title="Pending Orders" value={stats.pendingOrders ?? 0} icon={Clock} tone="amber" />
-        <StatCard title="Completed Orders" value={stats.completedOrders ?? 0} icon={CheckCircle2} tone="lime" />
-        <StatCard title="Total Sales" value={formatPrice(Number(stats.totalRevenue ?? stats.totalSales ?? 0))} icon={BadgeDollarSign} tone="green" />
+        <StatCard title="Total Products" value={stats?.totalProducts ?? 0} icon={Package} tone="green" />
+        <StatCard title="Available Products" value={stats?.availableProducts ?? 0} icon={CheckCircle2} tone="lime" />
+        <StatCard title="Low Stock" value={stats?.lowStockProducts ?? 0} icon={AlertTriangle} tone="amber" />
+        <StatCard title="Out of Stock" value={stats?.outOfStockProducts ?? 0} icon={XCircle} tone="amber" />
+        <StatCard title="Total Orders" value={stats?.totalOrders ?? 0} icon={ShoppingCart} tone="blue" />
+        <StatCard title="Pending Orders" value={stats?.pendingOrders ?? 0} icon={Clock} tone="amber" />
+        <StatCard title="Completed Orders" value={stats?.completedOrders ?? 0} icon={CheckCircle2} tone="lime" />
+        <StatCard title="Total Sales" value={formatPrice(Number(stats?.totalRevenue ?? stats?.totalSales ?? 0))} icon={BadgeDollarSign} tone="green" />
       </div>
 
       <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-sm">

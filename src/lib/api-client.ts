@@ -72,21 +72,25 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
     // Surface actionable validation details when the backend provides them.
     let detailMessage = "";
-    const details = payloadObj?.details as any;
-    if (details && typeof details === "object" && Array.isArray(details.issues)) {
-      const issues = details.issues
-        .map((i: any) => {
-          const path = typeof i?.path === "string" ? i.path : "";
-          const msg = typeof i?.message === "string" ? i.message : "";
-          if (!msg) return null;
-          return path ? `${path}: ${msg}` : msg;
-        })
-        .filter(Boolean) as string[];
-      if (issues.length > 0) {
-        detailMessage = issues.slice(0, 3).join("; ");
+    const details = payloadObj?.details;
+    if (details && typeof details === "object" && !Array.isArray(details)) {
+      const issuesValue = (details as Record<string, unknown>).issues;
+      if (Array.isArray(issuesValue)) {
+        const issues = issuesValue
+          .map((issue) => {
+            const issueObj = issue && typeof issue === "object" ? (issue as Record<string, unknown>) : null;
+            const issuePath = typeof issueObj?.path === "string" ? issueObj.path : "";
+            const msg = typeof issueObj?.message === "string" ? issueObj.message : "";
+            if (!msg) return null;
+            return issuePath ? `${issuePath}: ${msg}` : msg;
+          })
+          .filter((v): v is string => Boolean(v));
+        if (issues.length > 0) {
+          detailMessage = issues.slice(0, 3).join("; ");
+        }
       }
     } else if (Array.isArray(details)) {
-      const msgs = details.filter((d) => typeof d === "string") as string[];
+      const msgs = details.filter((d): d is string => typeof d === "string");
       if (msgs.length > 0) detailMessage = msgs.slice(0, 2).join("; ");
     } else if (typeof details === "string") {
       detailMessage = details;
