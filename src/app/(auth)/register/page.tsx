@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { api } from "@/lib/api-client";
 import { getSafeCallbackUrl, toFrontendUrl } from "@/lib/utils";
 
 const passwordSchema = z
@@ -66,32 +67,15 @@ function RegisterFormInner() {
 
   const onSubmit = async (values: RegisterForm) => {
     try {
-      const result = await authClient.signUp.email({
+      const role = values.role === "STORE_MANAGER" ? "store_manager" : "customer";
+
+      await api.post("/users/register", {
         name: values.name,
         email: values.email,
         password: values.password,
-        image: values.photoUrl || undefined,
-        // Better Auth allows extra fields only if server is configured for them.
-        // We send role in a safe way via fetch to our backend profile/registration endpoint fallback below.
-        callbackURL: toFrontendUrl("/login"),
-      } as unknown as Parameters<typeof authClient.signUp.email>[0]);
-
-      if (result.error) {
-        toast.error(result.error.message || "Registration failed. Please try again.");
-        return;
-      }
-
-      // Attempt to set role on backend (server must enforce allowed roles).
-      try {
-        await fetch(`${process.env.NEXT_PUBLIC_AUTH_BASE_URL || "http://localhost:5000"}/api/v1/users/set-role`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ role: values.role, email: values.email }),
-        });
-      } catch {
-        // Non-blocking: backend may set role during signup hook.
-      }
+        role,
+        ...(values.photoUrl ? { image: values.photoUrl } : {}),
+      });
 
       toast.success("Account created successfully! Please log in.");
       router.push(callbackUrl ? `/login?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/login");

@@ -6,7 +6,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function AdminTransactionsPage() {
   const { data, isLoading, isError, error } = useQuery({ queryKey: ["admin-transactions"], queryFn: getAdminTransactions });
-  const txns: any[] = ((data as any)?.data || []);
+  const payload = (data as { data?: unknown })?.data;
+  const txns: any[] = Array.isArray(payload)
+    ? payload
+    : Array.isArray((payload as { items?: unknown[] } | undefined)?.items)
+      ? ((payload as { items: unknown[] }).items as any[])
+      : [];
   return (
     <div className="space-y-6">
       <div><p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Admin</p><h1 className="mt-2 font-display text-3xl font-semibold text-charcoal">Transactions</h1><p className="mt-2 text-muted-foreground">Review payment transactions.</p></div>

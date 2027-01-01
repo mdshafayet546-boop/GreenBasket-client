@@ -18,7 +18,10 @@ const schema = z.object({
   categoryId: z.string().min(1, "Category ID is required"),
   description: z.string().min(10, "Description is required"),
   price: z.coerce.number().positive("Price must be positive"),
-  discountPrice: z.coerce.number().optional(),
+  discountPrice: z.preprocess(
+    (value) => (value === "" || value === null || value === undefined ? undefined : value),
+    z.coerce.number().min(0).optional(),
+  ),
   unit: z.string().min(1, "Unit is required"),
   stock: z.coerce.number().int().min(0, "Stock must be 0 or more"),
   image: z
@@ -39,8 +42,14 @@ export default function AddProductPage() {
     setLoading(true);
     try {
       await api.post("/products", {
-        ...values,
-        images: [values.image],
+        name: values.name,
+        description: values.description,
+        categoryId: values.categoryId,
+        regularPrice: values.price,
+        ...(values.discountPrice !== undefined ? { discountedPrice: values.discountPrice } : {}),
+        unit: values.unit,
+        stock: values.stock,
+        image: values.image,
       });
       toast.success("Product created successfully.");
       router.push("/dashboard/manager/products");
