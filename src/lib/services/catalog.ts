@@ -105,7 +105,7 @@ function normalizeProduct(raw: unknown): Product {
   };
 }
 
-function extractList<T>(res: unknown): { items: T[]; meta?: PaginatedResponse<T>["meta"] } {
+export function extractList<T>(res: unknown): { items: T[]; meta?: PaginatedResponse<T>["meta"] } {
   const anyRes = (res && typeof res === "object" ? (res as AnyRecord) : {}) as AnyRecord;
   // Shape: { success, data: { items: [...], meta: {...} } }
   const data = anyRes?.data as AnyRecord | undefined;

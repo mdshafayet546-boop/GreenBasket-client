@@ -1,5 +1,10 @@
 import { api } from "@/lib/api-client";
+import { extractList } from "@/lib/services/catalog";
 import type { ApiResponse, DashboardStats, Order, Product, User, Category, Store } from "@/types";
+
+// Backend list endpoints answer with { data: { items, meta } }, not a bare array.
+// Normalize to a real array here so every consumer can safely call .map() / .length.
+const toList = <T>(res: unknown): T[] => extractList<T>(res).items;
 
 export async function getAdminStats() {
   return api.get<ApiResponse<DashboardStats>>("/dashboard/admin/stats");
@@ -32,19 +37,27 @@ export async function assignManagerToStore(storeId: string, managerId: string) {
 }
 export async function getAdminOrders() {
   // Backend exposes protected admin/store-manager order listing at /orders/store.
-  return api.get<ApiResponse<Order[]>>("/orders/store");
+  // It answers with { data: { items, meta } }; normalize to an array and keep pagination meta.
+  const res = await api.get<ApiResponse<Order[] | { items: Order[]; meta?: unknown }>>("/orders/store");
+  const { items, meta } = extractList<Order>(res);
+  return { ...res, data: items, meta };
 }
 export async function getManagerOrders() {
-  return api.get<ApiResponse<Order[]>>("/orders/store");
+  const res = await api.get<ApiResponse<Order[] | { items: Order[]; meta?: unknown }>>("/orders/store");
+  const { items, meta } = extractList<Order>(res);
+  return { ...res, data: items, meta };
 }
 export async function getManagerProducts() {
-  return api.get<ApiResponse<Product[]>>("/products/my-store");
+  const res = await api.get<ApiResponse<Product[] | { items: Product[]; meta?: unknown }>>("/products/my-store");
+  return { ...res, data: toList<Product>(res) };
 }
 export async function getAdminProducts() {
-  return api.get<ApiResponse<Product[]>>("/products?limit=100");
+  const res = await api.get<ApiResponse<Product[] | { items: Product[]; meta?: unknown }>>("/products?limit=100");
+  return { ...res, data: toList<Product>(res) };
 }
 export async function getAdminCategories() {
-  return api.get<ApiResponse<Category[]>>("/categories");
+  const res = await api.get<ApiResponse<Category[] | { items: Category[]; meta?: unknown }>>("/categories");
+  return { ...res, data: toList<Category>(res) };
 }
 export interface AdminTransactionFilters {
   status?: "initiated" | "pending" | "success" | "failed" | "cancelled";
