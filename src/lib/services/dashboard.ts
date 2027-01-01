@@ -13,6 +13,14 @@ export async function getCustomerStats() {
 export async function getAdminManagers() {
   return api.get<ApiResponse<User[]>>("/users?role=STORE_MANAGER");
 }
+
+export async function activateManager(managerId: string) {
+  return api.patch<ApiResponse<User>>(`/users/managers/${managerId}/activate`, {});
+}
+
+export async function deactivateManager(managerId: string) {
+  return api.patch<ApiResponse<User>>(`/users/managers/${managerId}/deactivate`, {});
+}
 export async function getAdminStores() {
   return api.get<ApiResponse<any[]>>("/stores");
 }
@@ -32,7 +40,21 @@ export async function getAdminProducts() {
 export async function getAdminCategories() {
   return api.get<ApiResponse<Category[]>>("/categories");
 }
-export async function getAdminTransactions() {
+export interface AdminTransactionFilters {
+  status?: "initiated" | "pending" | "success" | "failed" | "cancelled";
+  paymentMethod?: "cod" | "sslcommerz";
+  page?: number;
+  limit?: number;
+}
+
+export async function getAdminTransactions(filters: AdminTransactionFilters = {}) {
   // Backend returns { data: { items, meta } } for this endpoint.
-  return api.get<ApiResponse<{ items: unknown[]; meta?: unknown }>>("/dashboard/admin/transactions");
+  return api.get<ApiResponse<{ items: unknown[]; meta?: unknown }>>("/dashboard/admin/transactions", {
+    params: {
+      status: filters.status,
+      paymentMethod: filters.paymentMethod,
+      page: filters.page,
+      limit: filters.limit,
+    },
+  });
 }

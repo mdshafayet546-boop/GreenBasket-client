@@ -1,19 +1,67 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { Package } from "lucide-react";
-import { getMyOrders } from "@/lib/services/orders";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2, Package } from "lucide-react";
+import { toast } from "sonner";
+import { cancelOrder, getMyOrders } from "@/lib/services/orders";
 import { formatDate, formatPrice } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Order } from "@/types";
 
+const CANCELLABLE_ORDER_STATUSES = new Set(["PENDING", "CONFIRMED"]);
+
+function canCancelOrder(status: string) {
+  return CANCELLABLE_ORDER_STATUSES.has((status || "").toUpperCase());
+}
+
 export default function CustomerOrdersPage() {
+  const queryClient = useQueryClient();
+  const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["my-orders"],
     queryFn: getMyOrders,
   });
 
   const orders: Order[] = ((data as unknown as { data?: Order[] })?.data || []) as Order[];
+
+  const handleCancelOrder = async (order: Order) => {
+    if (!canCancelOrder(order.status) || cancellingOrderId) return;
+
+    const confirmed = window.confirm("Are you sure you want to cancel this order?");
+    if (!confirmed) return;
+
+    setCancellingOrderId(order.id);
+    try {
+      const response = await cancelOrder(order.id);
+      const cancelledOrder = response.data;
+
+      queryClient.setQueryData<{ data?: Order[] } | undefined>(["my-orders"], (previous) => {
+        if (!previous?.data) return previous;
+        return {
+          ...previous,
+          data: previous.data.map((existing) =>
+            existing.id === order.id
+              ? {
+                  ...existing,
+                  status: (cancelledOrder?.status || "CANCELLED").toUpperCase() as Order["status"],
+                  paymentStatus: (cancelledOrder?.paymentStatus || existing.paymentStatus).toUpperCase() as Order["paymentStatus"],
+                }
+              : existing,
+          ),
+        };
+      });
+
+      toast.success(response.message || "Order cancelled successfully.");
+      await queryClient.invalidateQueries({ queryKey: ["my-orders"] });
+    } catch (cancelError) {
+      const message = cancelError instanceof Error ? cancelError.message : "Failed to cancel order.";
+      toast.error(message);
+    } finally {
+      setCancellingOrderId(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -47,20 +95,50 @@ export default function CustomerOrdersPage() {
                   <th className="py-3 pr-4 font-medium">Items</th>
                   <th className="py-3 pr-4 font-medium">Total</th>
                   <th className="py-3 pr-4 font-medium">Payment</th>
-                  <th className="py-3 font-medium">Status</th>
+                  <th className="py-3 pr-4 font-medium">Status</th>
+                  <th className="py-3 font-medium">Action</th>
                 </tr>
               </thead>
               <tbody>
-                {orders.map((order) => (
-                  <tr key={order.id} className="border-b border-border/50 last:border-0">
-                    <td className="py-4 pr-4 font-medium text-foreground">{order.orderNumber || `#${order.id.slice(0, 8)}`}</td>
-                    <td className="py-4 pr-4 text-muted-foreground">{formatDate(order.createdAt)}</td>
-                    <td className="py-4 pr-4 text-muted-foreground">{order.items?.length ?? 0}</td>
-                    <td className="py-4 pr-4 font-medium text-foreground">{formatPrice(order.total)}</td>
-                    <td className="py-4 pr-4"><StatusPill value={order.paymentStatus} /></td>
-                    <td className="py-4"><StatusPill value={order.status} /></td>
-                  </tr>
-                ))}
+                {orders.map((order) => {
+                  const isCancelling = cancellingOrderId === order.id;
+                  const isCancellable = canCancelOrder(order.status);
+                  return (
+                    <tr key={order.id} className="border-b border-border/50 last:border-0">
+                      <td className="py-4 pr-4 font-medium text-foreground">{order.orderNumber || `#${order.id.slice(0, 8)}`}</td>
+                      <td className="py-4 pr-4 text-muted-foreground">{formatDate(order.createdAt)}</td>
+                      <td className="py-4 pr-4 text-muted-foreground">{order.items?.length ?? 0}</td>
+                      <td className="py-4 pr-4 font-medium text-foreground">{formatPrice(order.total)}</td>
+                      <td className="py-4 pr-4"><StatusPill value={order.paymentStatus} /></td>
+                      <td className="py-4 pr-4"><StatusPill value={order.status} /></td>
+                      <td className="py-4">
+                        {isCancellable ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+                            disabled={isCancelling || cancellingOrderId !== null}
+                            onClick={() => void handleCancelOrder(order)}
+                          >
+                            {isCancelling ? (
+                              <>
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                Cancelling...
+                              </>
+                            ) : (
+                              "Cancel Order"
+                            )}
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            {order.status.toUpperCase() === "CANCELLED" ? "Cancelled" : "Not cancellable"}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

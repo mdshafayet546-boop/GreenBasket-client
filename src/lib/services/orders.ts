@@ -25,3 +25,20 @@ export async function getOrderById(id: string) {
 export async function initPayment(orderId: string) {
   return api.post<ApiResponse<{ paymentUrl?: string; gatewayUrl?: string; url?: string }>>(`/payments/initiate`, { orderId });
 }
+
+export async function cancelOrder(orderId: string, reason?: string) {
+  return api.patch<ApiResponse<Order>>(`/orders/${orderId}/cancel`, reason ? { reason } : {});
+}
+
+export type BackendOrderStatus =
+  | "pending"
+  | "confirmed"
+  | "processing"
+  | "cancelled"
+  | "ready_for_delivery"
+  | "out_for_delivery"
+  | "delivered";
+
+export async function updateOrderStatus(orderId: string, status: BackendOrderStatus) {
+  return api.patch<ApiResponse<Order>>(`/orders/${orderId}/status`, { status });
+}

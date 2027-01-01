@@ -280,3 +280,22 @@ export async function getCategories(): Promise<Category[]> {
     return demoCategories;
   }
 }
+
+export interface UpdateProductPayload {
+  name: string;
+  description: string;
+  categoryId: string;
+  regularPrice: number;
+  discountedPrice?: number | null;
+  unit: string;
+  stock: number;
+  image?: string | null;
+}
+
+export async function updateProduct(productId: string, payload: UpdateProductPayload) {
+  return api.patch<ApiResponse<Product>>(`/products/${productId}`, payload);
+}
+
+export async function deleteProduct(productId: string) {
+  return api.delete<ApiResponse<{ id: string }>>(`/products/${productId}`);
+}

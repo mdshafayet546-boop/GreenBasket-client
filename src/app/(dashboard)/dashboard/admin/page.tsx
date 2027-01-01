@@ -10,13 +10,49 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 const COLORS = ["#1f6a45", "#b9dd5b", "#f59e0b", "#ef4444", "#60a5fa", "#8b5cf6"];
 
+type MonthlyRevenuePoint = {
+  month: string;
+  revenue: number;
+  orders?: number;
+  successfulPayments?: number;
+  orderValue?: number;
+};
+
+type OrderStatusPoint = {
+  status: string;
+  count: number;
+};
+
+type TopProductPoint = {
+  productId?: string | null;
+  name: string;
+  totalSold: number;
+  revenue: number;
+};
+
+type AdminStatsResponse = {
+  totalCustomers?: number;
+  totalStoreManagers?: number;
+  totalManagers?: number;
+  totalStores?: number;
+  totalProducts?: number;
+  totalOrders?: number;
+  pendingOrders?: number;
+  deliveredOrders?: number;
+  totalRevenue?: number;
+  monthlyRevenue?: MonthlyRevenuePoint[];
+  revenueByMonth?: MonthlyRevenuePoint[];
+  ordersByStatus?: OrderStatusPoint[];
+  topProducts?: TopProductPoint[];
+};
+
 export default function AdminOverviewPage() {
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["admin-stats"],
     queryFn: getAdminStats,
   });
 
-  const stats = (data as unknown as { data?: any })?.data || {};
+  const stats = ((data as { data?: AdminStatsResponse } | undefined)?.data) ?? {};
 
   if (isLoading) {
     return (
@@ -44,6 +80,8 @@ export default function AdminOverviewPage() {
 
   const monthly = stats.monthlyRevenue || stats.revenueByMonth || [];
   const statusData = stats.ordersByStatus || [];
+  const topProducts = stats.topProducts || [];
+  const hasRevenueData = monthly.some((item) => item.revenue > 0 || (item.orders ?? 0) > 0);
 
   return (
     <div className="space-y-8">
@@ -55,7 +93,7 @@ export default function AdminOverviewPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Total Customers" value={stats.totalCustomers ?? 0} icon={Users} tone="green" />
-        <StatCard title="Store Managers" value={stats.totalManagers ?? 0} icon={UserCog} tone="lime" />
+        <StatCard title="Store Managers" value={stats.totalStoreManagers ?? stats.totalManagers ?? 0} icon={UserCog} tone="lime" />
         <StatCard title="Total Stores" value={stats.totalStores ?? 0} icon={Store} tone="blue" />
         <StatCard title="Total Products" value={stats.totalProducts ?? 0} icon={Package} tone="amber" />
         <StatCard title="Total Orders" value={stats.totalOrders ?? 0} icon={ShoppingCart} tone="green" />
@@ -67,9 +105,9 @@ export default function AdminOverviewPage() {
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2 rounded-3xl border border-border/70 bg-white p-6 shadow-sm">
           <h2 className="font-display text-xl font-semibold text-charcoal">Revenue overview</h2>
-          <p className="text-sm text-muted-foreground mt-1">Monthly revenue from backend analytics.</p>
+          <p className="text-sm text-muted-foreground mt-1">Monthly successful-payment revenue (last 6 months).</p>
           <div className="mt-6 h-80">
-            {monthly.length > 0 ? (
+            {monthly.length > 0 && hasRevenueData ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthly}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#edf2ed" />
@@ -95,8 +133,8 @@ export default function AdminOverviewPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie data={statusData} dataKey="count" nameKey="status" outerRadius={100} label>
-                    {statusData.map((_: any, index: number) => (
-                      <Cell key={index} fill={COLORS[index % COLORS.length]} />
+                    {statusData.map((entry, index) => (
+                      <Cell key={`${entry.status}-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
                   <Tooltip />
@@ -109,6 +147,37 @@ export default function AdminOverviewPage() {
             )}
           </div>
         </div>
+      </div>
+
+      <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-sm">
+        <h2 className="font-display text-xl font-semibold text-charcoal">Top products</h2>
+        <p className="text-sm text-muted-foreground mt-1">Most ordered products (excluding cancelled orders).</p>
+        {topProducts.length > 0 ? (
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border/70 text-left text-muted-foreground">
+                  <th className="py-3 pr-4">Product</th>
+                  <th className="py-3 pr-4">Units sold</th>
+                  <th className="py-3">Revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {topProducts.map((product) => (
+                  <tr key={`${product.productId || product.name}`} className="border-b border-border/50 last:border-0">
+                    <td className="py-4 pr-4 font-medium text-foreground">{product.name}</td>
+                    <td className="py-4 pr-4 text-muted-foreground">{product.totalSold}</td>
+                    <td className="py-4 text-muted-foreground">{formatPrice(product.revenue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="mt-5 rounded-2xl border border-dashed border-border bg-[#f7f9f6] p-8 text-center text-muted-foreground">
+            No product order analytics available yet.
+          </div>
+        )}
       </div>
     </div>
   );
