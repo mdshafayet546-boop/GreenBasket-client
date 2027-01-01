@@ -37,7 +37,7 @@ function normalizeCategory(raw: unknown): Category | undefined {
   };
 }
 
-function normalizeProduct(raw: unknown): Product {
+export function normalizeProduct(raw: unknown): Product {
   const p = (raw && typeof raw === "object" ? (raw as AnyRecord) : {}) as AnyRecord;
 
   // ID: server uses _id, frontend/demo uses id

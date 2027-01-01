@@ -1,5 +1,5 @@
 import { api } from "@/lib/api-client";
-import { extractList } from "@/lib/services/catalog";
+import { extractList, normalizeProduct } from "@/lib/services/catalog";
 import type { ApiResponse, DashboardStats, Order, Product, User, Category, Store } from "@/types";
 
 // Backend list endpoints answer with { data: { items, meta } }, not a bare array.
@@ -48,12 +48,15 @@ export async function getManagerOrders() {
   return { ...res, data: items, meta };
 }
 export async function getManagerProducts() {
+  // Raw Mongo docs -> normalized Product (price/discountPrice/id/category/store).
   const res = await api.get<ApiResponse<Product[] | { items: Product[]; meta?: unknown }>>("/products/my-store");
-  return { ...res, data: toList<Product>(res) };
+  const { items, meta } = extractList<unknown>(res);
+  return { ...res, data: items.map(normalizeProduct), meta };
 }
 export async function getAdminProducts() {
   const res = await api.get<ApiResponse<Product[] | { items: Product[]; meta?: unknown }>>("/products?limit=100");
-  return { ...res, data: toList<Product>(res) };
+  const { items, meta } = extractList<unknown>(res);
+  return { ...res, data: items.map(normalizeProduct), meta };
 }
 export async function getAdminCategories() {
   const res = await api.get<ApiResponse<Category[] | { items: Category[]; meta?: unknown }>>("/categories");
