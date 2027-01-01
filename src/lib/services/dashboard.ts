@@ -11,7 +11,7 @@ export async function getCustomerStats() {
   return api.get<ApiResponse<DashboardStats & { recentOrders?: Order[] }>>("/dashboard/customer/stats");
 }
 export async function getAdminManagers() {
-  return api.get<ApiResponse<User[]>>("/users?role=STORE_MANAGER");
+  return api.get<ApiResponse<User[]>>("/users?role=store_manager");
 }
 
 export async function activateManager(managerId: string) {

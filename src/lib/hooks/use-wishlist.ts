@@ -3,11 +3,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addToWishlist, getWishlistIds, removeFromWishlist } from "@/lib/services/wishlist";
 import { useSession } from "@/lib/auth-client";
+import { normalizeRole } from "@/lib/roles";
 
 export function useWishlistIds() {
   const { data: session } = useSession();
-  const user = session?.user as { role?: string } | undefined;
-  const enabled = !!user && user.role === "CUSTOMER";
+  const user = session?.user as { role?: unknown } | undefined;
+  const enabled = !!user && normalizeRole(user.role) === "customer";
 
   return useQuery({
     queryKey: ["wishlist-ids"],

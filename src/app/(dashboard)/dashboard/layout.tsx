@@ -24,6 +24,7 @@ import { Logo } from "@/components/shared/logo";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { useSession, signOut } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { getRoleLabel, normalizeRole } from '@/lib/roles';
 import { toast } from "sonner";
 
 type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }> };
@@ -57,16 +58,11 @@ const customerNav: NavItem[] = [
   { href: "/dashboard/profile", label: "Profile", icon: User },
 ];
 
-function getNav(role?: string): NavItem[] {
-  if (role === "ADMIN") return adminNav;
-  if (role === "STORE_MANAGER") return managerNav;
+function getNav(role: unknown): NavItem[] {
+  const normalized = normalizeRole(role);
+  if (normalized === "admin") return adminNav;
+  if (normalized === "store_manager") return managerNav;
   return customerNav;
-}
-
-function getRoleLabel(role?: string) {
-  if (role === "ADMIN") return "Admin";
-  if (role === "STORE_MANAGER") return "Store Manager";
-  return "Customer";
 }
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -81,22 +77,37 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session } = useSession();
-  const user = session?.user as { name?: string; email?: string; role?: string; image?: string | null } | undefined;
+  const user = session?.user as { name?: string; email?: string; role?: unknown; image?: string | null } | undefined;
+  const role = normalizeRole(user?.role);
   const nav = getNav(user?.role);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Basic role-area protection on the client (backend must also enforce).
   useEffect(() => {
-    const role = user?.role;
-    if (!role) return;
-    if (role === "ADMIN" && (pathname.startsWith("/dashboard/manager") || pathname.startsWith("/dashboard/customer"))) {
+    if (!user?.role) return;
+    if (!role) {
+      // Unknown role: never guess. Dashboard index shows a safe error.
+      if (pathname !== "/dashboard") router.replace("/dashboard");
+      return;
+    }
+    const isAdminArea = pathname.startsWith("/dashboard/admin");
+    const isManagerArea = pathname.startsWith("/dashboard/manager");
+    const isCustomerArea = pathname.startsWith("/dashboard/customer");
+
+    if (role === "admin" && (isManagerArea || isCustomerArea)) {
       router.replace("/dashboard/admin");
-    } else if (role === "STORE_MANAGER" && (pathname.startsWith("/dashboard/admin") || pathname.startsWith("/dashboard/customer"))) {
+    } else if (role === "store_manager" && (isAdminArea || isCustomerArea)) {
       router.replace("/dashboard/manager");
-    } else if (role === "CUSTOMER" && (pathname.startsWith("/dashboard/admin") || pathname.startsWith("/dashboard/manager"))) {
+    } else if (role === "customer" && (isAdminArea || isManagerArea)) {
       router.replace("/dashboard/customer");
     }
-  }, [pathname, router, user?.role]);
+  }, [pathname, role, router, user?.role]);
+
+  const roleAreaMismatch =
+    (role === "admin" && (pathname.startsWith("/dashboard/manager") || pathname.startsWith("/dashboard/customer"))) ||
+    (role === "store_manager" && (pathname.startsWith("/dashboard/admin") || pathname.startsWith("/dashboard/customer"))) ||
+    (role === "customer" && (pathname.startsWith("/dashboard/admin") || pathname.startsWith("/dashboard/manager")));
+  const roleUnknown = Boolean(user?.role) && !role && pathname !== "/dashboard";
 
   const handleSignOut = async () => {
     try {
@@ -169,7 +180,13 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
         {mobileOpen && <button className="fixed inset-0 z-40 bg-black/20 lg:hidden" onClick={() => setMobileOpen(false)} aria-label="Close menu" />}
 
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">{children}</div>
+          <div className="mx-auto max-w-7xl">
+            {roleUnknown || roleAreaMismatch ? (
+              <div className="min-h-[40vh] flex items-center justify-center text-muted-foreground">Redirecting...</div>
+            ) : (
+              children
+            )}
+          </div>
         </main>
       </div>
     </div>

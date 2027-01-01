@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { useCart } from "@/providers/cart-provider";
 import { useSession, signOut } from "@/lib/auth-client";
 import { toast } from "sonner";
+import { getDashboardPathForRole, getRoleLabel } from "@/lib/roles";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -31,10 +32,8 @@ const navLinks = [
   { href: "/contact", label: "Contact" },
 ];
 
-function getDashboardHref(role?: string | null) {
-  if (role === "ADMIN") return "/dashboard/admin";
-  if (role === "STORE_MANAGER") return "/dashboard/manager";
-  return "/dashboard/customer";
+function getDashboardHref(role?: unknown) {
+  return getDashboardPathForRole(role) || "/dashboard";
 }
 
 export function Navbar() {
@@ -179,7 +178,7 @@ export function Navbar() {
                           <p className="text-sm font-semibold text-foreground truncate">{user.name || "User"}</p>
                           <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                           <p className="mt-1 inline-flex rounded-full bg-primary/8 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
-                            {(user.role || "CUSTOMER").replace("_", " ")}
+                            {getRoleLabel(user.role)}
                           </p>
                         </div>
                         <Link

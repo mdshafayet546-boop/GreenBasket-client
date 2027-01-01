@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import { getSafeCallbackUrl, toFrontendUrl } from "@/lib/utils";
+import { getDashboardPathForRole, normalizeRole } from "@/lib/roles";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -22,10 +23,30 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
-function getDashboardPath(role?: string | null) {
-  if (role === "ADMIN") return "/dashboard/admin";
-  if (role === "STORE_MANAGER") return "/dashboard/manager";
-  return "/dashboard/customer";
+function resolvePostLoginDestination(role: unknown, callbackUrl: string) {
+  const dashboardPath = getDashboardPathForRole(role);
+  if (!dashboardPath) {
+    // Never guess a role. If role is missing/unknown, fall back to a neutral page.
+    return callbackUrl && !callbackUrl.startsWith("/dashboard") ? callbackUrl : "/";
+  }
+
+  if (!callbackUrl) return dashboardPath;
+
+  // Prevent cross-role dashboard redirects (e.g. stale callback pointing to customer dashboard).
+  if (callbackUrl.startsWith("/dashboard")) {
+    const isAdminArea = callbackUrl.startsWith("/dashboard/admin");
+    const isManagerArea = callbackUrl.startsWith("/dashboard/manager");
+    const isCustomerArea = callbackUrl.startsWith("/dashboard/customer");
+    const isSharedDashboardArea = callbackUrl === "/dashboard" || callbackUrl.startsWith("/dashboard/profile");
+
+    if (isSharedDashboardArea) return callbackUrl;
+    if (normalizeRole(role) === "admin" && isAdminArea) return callbackUrl;
+    if (normalizeRole(role) === "store_manager" && isManagerArea) return callbackUrl;
+    if (normalizeRole(role) === "customer" && isCustomerArea) return callbackUrl;
+    return dashboardPath;
+  }
+
+  return callbackUrl;
 }
 
 function LoginFormInner() {
@@ -62,9 +83,13 @@ function LoginFormInner() {
 
       const session = await authClient.getSession();
       const role = (session?.data?.user as { role?: string } | undefined)?.role;
-      const destination = callbackUrl || getDashboardPath(role);
+      const destination = resolvePostLoginDestination(role, callbackUrl);
 
-      toast.success("Welcome back to GreenBasket!");
+      if (!normalizeRole(role)) {
+        toast.error("Your account role could not be verified. Please contact support.");
+      } else {
+        toast.success("Welcome back to GreenBasket!");
+      }
       router.push(destination);
       router.refresh();
     } catch (error) {
@@ -76,9 +101,11 @@ function LoginFormInner() {
   const handleGoogleLogin = async () => {
     try {
       setIsGoogleLoading(true);
+      // Do not guess role on social login; land on role-resolver dashboard page.
+      const safeCallback = callbackUrl && !callbackUrl.startsWith("/dashboard") ? callbackUrl : "/dashboard";
       await authClient.signIn.social({
         provider: "google",
-        callbackURL: toFrontendUrl(callbackUrl || "/dashboard/customer"),
+        callbackURL: toFrontendUrl(safeCallback),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Google login failed.";

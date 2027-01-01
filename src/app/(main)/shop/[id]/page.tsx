@@ -8,6 +8,7 @@ import { ArrowLeft, Minus, Plus, ShoppingCart, Star, Truck, ShieldCheck, Store, 
 import { toast } from "sonner";
 import { useSession } from "@/lib/auth-client";
 import { useToggleWishlist } from "@/lib/hooks/use-wishlist";
+import { normalizeRole } from "@/lib/roles";
 import { Container } from "@/components/shared/container";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -181,12 +182,12 @@ function ProductDetailsInner() {
                 size="lg"
                 variant="outline"
                 onClick={async () => {
-                  const role = (session?.user as { role?: string } | undefined)?.role;
+                  const role = normalizeRole((session?.user as { role?: unknown } | undefined)?.role);
                   if (!session?.user) {
                     toast.info("Please sign in to save items to your wishlist.");
                     return;
                   }
-                  if (role !== "CUSTOMER") {
+                  if (role !== "customer") {
                     toast.info("Wishlist is available for customer accounts.");
                     return;
                   }

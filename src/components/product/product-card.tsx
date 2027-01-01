@@ -13,6 +13,7 @@ import type { Product } from "@/types";
 import { useCart } from "@/providers/cart-provider";
 import { useSession } from "@/lib/auth-client";
 import { useToggleWishlist } from "@/lib/hooks/use-wishlist";
+import { normalizeRole } from "@/lib/roles";
 
 interface ProductCardProps {
   product: Product;
@@ -124,8 +125,8 @@ export function ProductCard({ product, className }: ProductCardProps) {
                 router.push(`/login?callbackUrl=${encodeURIComponent(detailsHref)}`);
                 return;
               }
-              const role = (session.user as { role?: string }).role;
-              if (role !== "CUSTOMER") {
+              const role = normalizeRole((session.user as { role?: unknown }).role);
+              if (role !== "customer") {
                 toast.info("Wishlist is available for customer accounts.");
                 return;
               }
