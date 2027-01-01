@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "@/lib/auth-client";
+import { getRoleLabel } from "@/lib/roles";
 import { api } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,7 +86,7 @@ export default function ProfilePage() {
             </div>
           </div>
           <div className="mt-6 space-y-3 text-sm">
-            <div className="flex justify-between gap-4"><span className="text-muted-foreground">Role</span><span className="font-medium text-foreground">{(user?.role || "CUSTOMER").replace("_", " ")}</span></div>
+            <div className="flex justify-between gap-4"><span className="text-muted-foreground">Role</span><span className="font-medium text-foreground">{getRoleLabel(user?.role)}</span></div>
             <div className="flex justify-between gap-4"><span className="text-muted-foreground">Email</span><span className="font-medium text-foreground truncate">{user?.email || "—"}</span></div>
           </div>
         </div>

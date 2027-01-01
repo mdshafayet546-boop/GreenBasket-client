@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getWishlist, removeFromWishlist } from "@/lib/services/wishlist";
+import { useSession } from "@/lib/auth-client";
+import { normalizeRole } from "@/lib/roles";
 import { useCart } from "@/providers/cart-provider";
 import { formatPrice } from "@/lib/utils";
 import type { WishlistItem } from "@/lib/services/wishlist";
@@ -16,10 +18,15 @@ import type { WishlistItem } from "@/lib/services/wishlist";
 export default function CustomerWishlistPage() {
   const queryClient = useQueryClient();
   const { addItem } = useCart();
+  const { data: session } = useSession();
+  const role = normalizeRole((session?.user as { role?: unknown } | undefined)?.role);
+
+  // Wishlist endpoints are authorize("customer"): never request them from another role.
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["wishlist"],
     queryFn: () => getWishlist({ limit: 50 }),
     refetchOnMount: "always",
+    enabled: role === "customer",
   });
 
   const items: WishlistItem[] = ((data as unknown as { data?: WishlistItem[] })?.data || []) as WishlistItem[];

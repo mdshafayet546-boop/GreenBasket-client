@@ -34,6 +34,8 @@ function XIcon({ className }: { className?: string }) {
 }
 import { Logo } from "@/components/shared/logo";
 import { Container } from "@/components/shared/container";
+import { useSession } from "@/lib/auth-client";
+import { normalizeRole } from "@/lib/roles";
 
 const quickLinks = [
   { href: "/shop", label: "Shop All" },
@@ -60,6 +62,14 @@ const categories = [
 ];
 
 export function Footer() {
+  const { data: session } = useSession();
+  const role = normalizeRole((session?.user as { role?: unknown } | undefined)?.role);
+  // "My Orders" is a customer-only destination: hide it from other signed-in roles
+  // (guests keep it as a sign-in entry point).
+  const links =
+    role && role !== "customer"
+      ? supportLinks.filter((link) => link.href !== "/dashboard/customer/orders")
+      : supportLinks;
   return (
     <footer className="relative bg-[#16281d] text-white overflow-hidden">
       <div className="absolute inset-0 grain-overlay opacity-[0.12] pointer-events-none" />
@@ -194,7 +204,7 @@ export function Footer() {
               Support
             </h4>
             <ul className="mt-5 space-y-3">
-              {supportLinks.map((link) => (
+              {links.map((link) => (
                 <li key={link.href + link.label}>
                   <Link
                     href={link.href}

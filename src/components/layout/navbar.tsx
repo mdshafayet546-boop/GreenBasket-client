@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { useCart } from "@/providers/cart-provider";
 import { useSession, signOut } from "@/lib/auth-client";
 import { toast } from "sonner";
-import { getDashboardPathForRole, getRoleLabel } from "@/lib/roles";
+import { getDashboardPathForRole, getRoleLabel, normalizeRole } from "@/lib/roles";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -188,13 +188,15 @@ export function Navbar() {
                           <LayoutDashboard className="h-4 w-4 text-primary" />
                           Dashboard
                         </Link>
-                        <Link
-                          href="/dashboard/customer/orders"
-                          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-foreground hover:bg-secondary"
-                        >
-                          <Package className="h-4 w-4 text-primary" />
-                          My Orders
-                        </Link>
+                        {normalizeRole(user.role) === "customer" && (
+                          <Link
+                            href="/dashboard/customer/orders"
+                            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-foreground hover:bg-secondary"
+                          >
+                            <Package className="h-4 w-4 text-primary" />
+                            My Orders
+                          </Link>
+                        )}
                         <Link
                           href="/dashboard/profile"
                           className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-foreground hover:bg-secondary"

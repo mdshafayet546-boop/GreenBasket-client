@@ -4,9 +4,11 @@ export function normalizeRole(role: unknown): CanonicalRole | null {
   if (typeof role !== "string") return null;
   const value = role.trim().toLowerCase().replace(/[\s-]+/g, "_");
 
+  // Only the three supported roles are recognized. Anything else (including legacy
+  // values such as "user") stays null so callers never fall back to "customer".
   if (value === "admin") return "admin";
   if (value === "store_manager" || value === "storemanager" || value === "manager") return "store_manager";
-  if (value === "customer" || value === "user") return "customer";
+  if (value === "customer") return "customer";
   return null;
 }
 

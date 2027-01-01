@@ -6,6 +6,8 @@ import { Loader2, Package } from "lucide-react";
 import { toast } from "sonner";
 import { cancelOrder, getMyOrders } from "@/lib/services/orders";
 import { formatDate, formatPrice } from "@/lib/utils";
+import { useSession } from "@/lib/auth-client";
+import { normalizeRole } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Order } from "@/types";
@@ -19,10 +21,15 @@ function canCancelOrder(status: string) {
 export default function CustomerOrdersPage() {
   const queryClient = useQueryClient();
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+  const { data: session } = useSession();
+  const role = normalizeRole((session?.user as { role?: unknown } | undefined)?.role);
+
+  // /orders/my is authorize("customer"): never request it from another role.
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["my-orders"],
     queryFn: getMyOrders,
     refetchOnMount: "always",
+    enabled: role === "customer",
   });
 
   const orders: Order[] = ((data as unknown as { data?: Order[] })?.data || []) as Order[];

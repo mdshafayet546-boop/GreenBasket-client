@@ -88,9 +88,12 @@ function RegisterFormInner() {
   const handleGoogleLogin = async () => {
     try {
       setIsGoogleLoading(true);
+      // Never guess a dashboard area: let /dashboard resolve the destination from
+      // the authoritative session role (same behaviour as the login page).
+      const safeCallback = callbackUrl && !callbackUrl.startsWith("/dashboard") ? callbackUrl : "/dashboard";
       await authClient.signIn.social({
         provider: "google",
-        callbackURL: toFrontendUrl(callbackUrl || "/dashboard/customer"),
+        callbackURL: toFrontendUrl(safeCallback),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Google sign up failed.";

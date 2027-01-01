@@ -1,4 +1,7 @@
-export type Role = "ADMIN" | "STORE_MANAGER" | "CUSTOMER";
+// Canonical roles as stored in MongoDB / exposed by the Better Auth session.
+// Kept lowercase so any uppercase comparison becomes a TypeScript error
+// (uppercase literals are exactly what caused the store-manager/customer mix-up).
+export type Role = "admin" | "store_manager" | "customer";
 
 export interface User {
   id: string;

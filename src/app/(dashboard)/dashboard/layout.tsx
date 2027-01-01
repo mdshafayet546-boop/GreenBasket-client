@@ -62,7 +62,9 @@ function getNav(role: unknown): NavItem[] {
   const normalized = normalizeRole(role);
   if (normalized === "admin") return adminNav;
   if (normalized === "store_manager") return managerNav;
-  return customerNav;
+  if (normalized === "customer") return customerNav;
+  // Role not resolved yet (or unsupported): never fall back to customer navigation.
+  return [];
 }
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
