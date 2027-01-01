@@ -11,7 +11,8 @@ export interface CreateOrderPayload {
 }
 
 export async function createOrder(payload: CreateOrderPayload) {
-  return api.post<ApiResponse<{ order: Order; transaction?: unknown }>>("/orders", payload);
+  // Backend returns the created Mongo order document (includes _id) plus transaction.
+  return api.post<ApiResponse<{ order: Order & { _id?: string }; transaction?: unknown }>>("/orders", payload);
 }
 
 export async function getMyOrders() {
@@ -23,7 +24,11 @@ export async function getOrderById(id: string) {
 }
 
 export async function initPayment(orderId: string) {
-  return api.post<ApiResponse<{ paymentUrl?: string; gatewayUrl?: string; url?: string }>>(`/payments/initiate`, { orderId });
+  // Backend returns { data: { gatewayUrl, tranId, orderId, amount } }.
+  return api.post<ApiResponse<{ gatewayUrl?: string; paymentUrl?: string; url?: string; tranId?: string; orderId?: string; amount?: number }>>(
+    "/payments/initiate",
+    { orderId }
+  );
 }
 
 export async function cancelOrder(orderId: string, reason?: string) {

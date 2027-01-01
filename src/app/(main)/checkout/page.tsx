@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCart } from "@/providers/cart-provider";
 import { formatPrice } from "@/lib/utils";
 import { AuthGuard } from "@/components/auth/auth-guard";
-import { createOrder } from "@/lib/services/orders";
+import { createOrder, initPayment } from "@/lib/services/orders";
 import { useSession } from "@/lib/auth-client";
 
 const schema = z.object({
@@ -73,6 +73,8 @@ function CheckoutInner() {
   const paymentMethod = useWatch({ control, name: "paymentMethod" }) ?? "COD";
 
   const onSubmit = async (values: FormValues) => {
+    if (isPlacing) return; // Prevent duplicate submissions while a request is in flight.
+
     if (items.length === 0) {
       toast.error("Your cart is empty.");
       router.push("/shop");
@@ -130,16 +132,31 @@ function CheckoutInner() {
       }
 
       const res = await createOrder(payload);
-      const data = (res as unknown as { data?: { paymentUrl?: string; gatewayUrl?: string; url?: string; order?: { id?: string } } }).data;
-      const paymentUrl = data?.paymentUrl || data?.gatewayUrl || data?.url;
+      const createOrderData = (res as unknown as {
+        data?: { order?: { _id?: string; id?: string } };
+      }).data;
+      const createdOrderId = createOrderData?.order?._id || createOrderData?.order?.id;
 
       if (values.paymentMethod === "SSLCOMMERZ") {
-        if (!paymentUrl) {
-          toast.error("Payment gateway URL was not returned by the server. Please try again.");
+        if (!createdOrderId) {
+          toast.error("Order was created but the order ID was missing. Please check My Orders before retrying payment.");
           return;
         }
+
+        // COD flow remains unchanged above/below; SSLCommerz requires an explicit payment initialization step.
+        const paymentRes = await initPayment(createdOrderId);
+        const paymentData = (paymentRes as unknown as {
+          data?: { gatewayUrl?: string; paymentUrl?: string; url?: string };
+        }).data;
+        const gatewayUrl = paymentData?.gatewayUrl || paymentData?.paymentUrl || paymentData?.url;
+
+        if (!gatewayUrl) {
+          toast.error("Payment session was created, but the SSLCommerz gateway URL was missing. Please try again from your order.");
+          return;
+        }
+
         clearCart();
-        window.location.assign(paymentUrl);
+        window.location.assign(gatewayUrl);
         return;
       }
 
