@@ -4,6 +4,9 @@ import type { ApiResponse, Category, PaginatedResponse, Product, ProductFilters 
 
 type AnyRecord = Record<string, unknown>;
 
+// Demo fallback is for local development only. Production must never substitute fake data.
+const allowDemoFallback = process.env.NODE_ENV !== "production";
+
 function asString(value: unknown): string | undefined {
   if (typeof value === "string") return value;
   if (value && typeof value === "object") {
@@ -230,13 +233,30 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Paginat
       };
     }
 
-    // Backend returned an empty/invalid product list: keep storefront populated with demo products.
-    console.warn("[catalog] Product API returned no usable products; falling back to demo products.");
-    return getDemoProductsResponse(filters);
+    // Backend returned an empty/invalid product list.
+    if (allowDemoFallback) {
+      console.warn("[catalog] Product API returned no usable products; falling back to demo products (development only).");
+      return getDemoProductsResponse(filters);
+    }
+    console.warn("[catalog] Product API returned no usable products; returning empty result (no demo fallback in production).");
+    return {
+      data: [],
+      meta: {
+        total: Number(meta?.total ?? 0) || 0,
+        page: toPositiveInt(meta?.page ?? filters.page, 1),
+        limit: toPositiveInt(meta?.limit ?? filters.limit, 12),
+        totalPages: toPositiveInt(meta?.totalPages ?? 1, 1),
+      },
+    };
   } catch (error) {
-    // Fallback to demo data when the real catalog API is unavailable.
-    console.warn("[catalog] Falling back to demo products:", error);
-    return getDemoProductsResponse(filters);
+    // In development, fall back to demo data when the real catalog API is unavailable.
+    if (allowDemoFallback) {
+      console.warn("[catalog] Falling back to demo products (development only):", error);
+      return getDemoProductsResponse(filters);
+    }
+    // In production, surface the error so UI error handling/retry can work.
+    console.error("[catalog] Product API request failed (no demo fallback in production):", error);
+    throw error;
   }
 }
 
@@ -257,13 +277,20 @@ export async function getProductById(id: string): Promise<Product | null> {
       if (normalized.id && normalized.name) return normalized;
     }
 
-    // API responded but product wasn't usable; fall back to demo for demo IDs/local browsing.
-    const demo = getDemoProductById(id);
-    return demo ? { ...normalizeProduct(demo), isDemo: true } : null;
+    // API responded but product wasn't usable.
+    if (allowDemoFallback) {
+      const demo = getDemoProductById(id);
+      return demo ? { ...normalizeProduct(demo), isDemo: true } : null;
+    }
+    return null;
   } catch (error) {
-    console.warn("[catalog] Falling back to demo product:", error);
-    const demo = getDemoProductById(id);
-    return demo ? { ...normalizeProduct(demo), isDemo: true } : null;
+    if (allowDemoFallback) {
+      console.warn("[catalog] Falling back to demo product (development only):", error);
+      const demo = getDemoProductById(id);
+      return demo ? { ...normalizeProduct(demo), isDemo: true } : null;
+    }
+    console.error("[catalog] Product detail API request failed (no demo fallback in production):", error);
+    throw error;
   }
 }
 
@@ -276,11 +303,19 @@ export async function getCategories(): Promise<Category[]> {
       .filter((c): c is Category => !!c && !!c.id && !!c.name);
     if (normalized.length > 0) return normalized;
 
-    console.warn("[catalog] Category API returned no usable categories; falling back to demo categories.");
-    return demoCategories;
+    if (allowDemoFallback) {
+      console.warn("[catalog] Category API returned no usable categories; falling back to demo categories (development only).");
+      return demoCategories;
+    }
+    console.warn("[catalog] Category API returned no usable categories; returning empty list (no demo fallback in production).");
+    return [];
   } catch (error) {
-    console.warn("[catalog] Falling back to demo categories:", error);
-    return demoCategories;
+    if (allowDemoFallback) {
+      console.warn("[catalog] Falling back to demo categories (development only):", error);
+      return demoCategories;
+    }
+    console.error("[catalog] Category API request failed (no demo fallback in production):", error);
+    throw error;
   }
 }
 
